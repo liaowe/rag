@@ -1,0 +1,150 @@
+# =============================================================================
+# bilingual_rag 主配置文件 / main configuration file
+# -----------------------------------------------------------------------------
+# 优先级（低 → 高）/ precedence (low -> high):
+#   代码默认值 < 本文件 < 环境变量/.env < 命令行参数
+#   defaults   < this file < environment/.env < CLI flags
+#
+# * 相对路径以本文件所在目录为基准 / relative paths resolve against this file
+# * ${VAR} 与 ${VAR:-默认值} 会从环境变量展开，便于把密钥留在 .env
+#   ${VAR} and ${VAR:-default} are expanded from the environment, so secrets
+#   can stay in .env instead of this file.
+# * 修改后无需重启 CLI；网页服务需重启才会重新读取本文件。
+#   Changing this file only needs a restart of the API server.
+#
+# 换用其它配置文件 / use another file:  set BRAG_CONFIG=path/to/config.yaml
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+# 路径 / paths
+# -----------------------------------------------------------------------------
+paths:
+  input_dir: input              # 资料目录，递归扫描 / documents directory
+  data_dir: data                # 索引、清单、缓存 / index, manifest, caches
+  chroma_dir: data/chroma       # 向量库目录 / vector store directory
+  ocr_cache_dir: data/ocr_cache # OCR 结果缓存 / OCR cache
+
+# -----------------------------------------------------------------------------
+# 向量库 / vector store
+# -----------------------------------------------------------------------------
+collection:
+  name: bilingual_docs          # Chroma collection 名称
+  # auto   = 优先 chromadb，原生扩展不可用时自动回退本地 numpy 存储
+  # chroma = 强制 chromadb
+  # local  = 强制本地 numpy 存储
+  backend: auto
+
+# -----------------------------------------------------------------------------
+# 文档分块 / chunking（大小按“双语 token”计：1 汉字 ≈ 1 英文单词 ≈ 1 token）
+# -----------------------------------------------------------------------------
+chunking:
+  chunk_size: 600
+  chunk_overlap: 100
+  min_chunk_tokens: 30
+  max_chunk_chars: 2400
+  add_context_header: true      # 分片前加 [《文件》 第N页 · 章节] 面包屑
+  strip_boilerplate: true       # 去掉 PDF 重复页眉页脚
+  suffixes:                     # 参与索引的文件类型
+    - .pdf
+    - .txt
+    - .md
+    - .markdown
+
+# -----------------------------------------------------------------------------
+# 向量化 / embeddings
+# -----------------------------------------------------------------------------
+embedding:
+  # hash  = 离线哈希向量（零依赖，词面匹配）
+  # api   = OpenAI 兼容 /v1/embeddings（语义检索，推荐）
+  # local = sentence-transformers 本地模型
+  provider: hash
+  model: text-embedding-3-small
+  dim: 1024                     # 仅 hash 后端使用
+  batch_size: 64
+  device: cpu                   # local 后端使用
+  normalize: true
+  # api 后端示例 / example for the api provider:
+  # base_url: https://dashscope.aliyuncs.com/compatible-mode/v1
+  # model: text-embedding-v4
+  # api_key: ${BRAG_EMBED_API_KEY}
+
+# -----------------------------------------------------------------------------
+# 大模型 / LLM（none = 抽取式回答）
+# -----------------------------------------------------------------------------
+llm:
+  provider: api
+  base_url: https://api.deepseek.com/v1
+  model: deepseek-flash         # DeepSeek-V4.1-Flash-1017；百炼为 deepseek-v4.1-flash
+  api_key: ${BRAG_LLM_API_KEY}  # 密钥留在 .env 中 / keep the key in .env
+  temperature: 0.2
+  max_tokens: 1024  #限制模型最多输出1024个 Token
+  timeout: 120
+  # true  = 只按知识库回答，检索不到就明确拒答（推荐，避免幻觉）
+  # false = 检索不到时用模型自身知识回答，并在开头标注“知识库中未检索到依据”
+  grounded_only: true
+  # DeepSeek 思考模式：auto = 关闭（响应快，适合问答）；on = 开启（推理更深但可能慢几分钟）
+  thinking: auto
+
+# -----------------------------------------------------------------------------
+# 检索策略 / retrieval
+# -----------------------------------------------------------------------------
+retrieval:
+  top_k: 10                      # 最终送入模型的片段数
+  candidate_k: 30               # 每个检索分支的候选数
+  fusion: rrf                   # rrf（倒数排名融合）| weighted（加权分数）
+  alpha: 0.6                    # 向量分支权重，BM25 为 1-alpha
+  rrf_k: 60
+  use_bm25: true
+  use_mmr: true
+  mmr_lambda: 0.7
+  lang_boost: 0.15              # 与问题同语种的分片略微加权
+  neighbor_window: 1            # 命中片段前后各带 1 个相邻片段
+  max_context_chars: 7000       # 上下文长度预算（字符）
+  answer_cache_size: 128        # 答案缓存条数
+
+  # --- 检索质量优化 / retrieval quality -------------------------------------
+  # query_expansion: 先用大模型把问题拆成多条子查询（多实体/聚合类问题收益最大）
+  query_expansion: true
+  expansion_count: 6            # 子查询条数上限 1-10
+  # rerank: auto = 有大模型时用 LLM 重排；llm = 强制；none = 关闭
+  rerank: auto
+  rerank_candidates: 20         # 送入重排模型的候选数
+  min_score: 0.0                # 融合分数低于该值时判定“资料不足”
+  # 聚合类问题（“按顺序/分别/每个/列出”）自动逐子问题检索，保证每个实体都有证据
+  #   auto = 仅聚合类问题启用；on = 所有问题；off = 关闭
+  agentic_retrieval: auto
+  per_entity_k: 2               # 每个子问题保留的证据片段数
+  # 时间线模式：按“章节/首次出现”自动推导顺序（小说类、人物出场顺序问题）
+  #   auto = 遇到顺序/首次/先后类问题时启用；on = 总是；off = 关闭
+  timeline_mode: auto
+  # “相识”口径：introduced = 正式相识（自报姓名/他人介绍/角色开口说话）优先，找不到才退回提到；
+  #              mention    = 只要名字与该人物同场出现就算
+  timeline_meeting: introduced
+  # 实体发现：从语料里补全人物名单（规划器只给很少名字时才启用）
+  #   auto = 规划器实体 < 3 个时补充；on = 总是；off = 关闭
+  entity_discovery: auto
+
+# -----------------------------------------------------------------------------
+# 扫描版 PDF 的 OCR / OCR for scanned PDFs
+# -----------------------------------------------------------------------------
+ocr:
+  mode: auto                    # auto（仅无文本层页面）| always | off
+  backend: auto                 # auto | windows（系统自带）| tesseract
+  dpi: 200
+  min_chars: 20                 # 一页少于该 token 数视为无文本层
+  lang: zh-Hans-CN              # Windows OCR 语言标签
+  # tesseract_cmd: "C:\\Program Files\\Tesseract-OCR\\tesseract.exe"
+
+# -----------------------------------------------------------------------------
+# Web 服务 / API server
+# -----------------------------------------------------------------------------
+api:
+  host: 127.0.0.1
+  port: 8000
+
+# -----------------------------------------------------------------------------
+# 日志 / logging
+# -----------------------------------------------------------------------------
+logging:
+  level: INFO                   # DEBUG | INFO | WARNING | ERROR
+  colors: false                 # 旧版 Windows 控制台建议关闭 ANSI 颜色

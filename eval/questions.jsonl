@@ -1,0 +1,15 @@
+{"id": "zh-001", "lang": "zh", "question": "张三九的血型是什么？", "expected_sources": ["健康档案.pdf"], "expected_pages": [1], "expected_keywords": ["O型", "O 型"], "cross_lingual": false}
+{"id": "zh-002", "lang": "zh", "question": "张三九最近一次体检的体重指数（BMI）是多少？", "expected_sources": ["健康档案.pdf"], "expected_keywords": ["25.5", "BMI"], "cross_lingual": false}
+{"id": "zh-003", "lang": "zh", "question": "医生建议张三九每周至少运动几次，每次多长时间？", "expected_sources": ["健康档案.pdf"], "expected_pages": [2], "expected_keywords": ["三次", "三 次", "30", "分钟"], "cross_lingual": false}
+{"id": "zh-004", "lang": "zh", "question": "张三九的空腹血糖和餐后两小时血糖分别是多少？", "expected_sources": ["健康档案.pdf"], "expected_keywords": ["6.8", "8.9", "毫摩尔"], "cross_lingual": false}
+{"id": "zh-005", "lang": "zh", "question": "张三九有哪些药物过敏史？", "expected_sources": ["健康档案.pdf"], "expected_pages": [1], "expected_keywords": ["青霉素", "海鲜"], "cross_lingual": false}
+{"id": "zh-006", "lang": "zh", "question": "张三九的长期目标中，血压要控制在什么范围？", "expected_sources": ["健康档案.pdf"], "expected_pages": [2], "expected_keywords": ["120/80", "120"], "cross_lingual": false}
+{"id": "zh-007", "lang": "zh", "question": "李四六的职业和居住城市是什么？", "expected_sources": ["健康档案.pdf"], "expected_keywords": ["教师", "北京"], "cross_lingual": false}
+{"id": "en-001", "lang": "en", "question": "How many parameters do the released Llama 2 models have?", "expected_sources": ["llama2.pdf"], "expected_pages": [4], "expected_keywords": ["7B", "13B", "70B"], "cross_lingual": false}
+{"id": "en-002", "lang": "en", "question": "What is the pretraining corpus size increase for Llama 2 compared to Llama 1?", "expected_sources": ["llama2.pdf"], "expected_pages": [4], "expected_keywords": ["40%", "40 %"], "cross_lingual": false}
+{"id": "en-003", "lang": "en", "question": "Which attention mechanism did Llama 2 adopt, and what changed about the context length?", "expected_sources": ["llama2.pdf"], "expected_pages": [4], "expected_keywords": ["grouped-query", "GQA", "context length"], "cross_lingual": false}
+{"id": "en-004", "lang": "en", "question": "What methods were used to fine-tune Llama 2-Chat?", "expected_sources": ["llama2.pdf"], "expected_pages": [5], "expected_keywords": ["supervised fine-tuning", "SFT", "RLHF"], "cross_lingual": false}
+{"id": "en-005", "lang": "en", "question": "Which parameter sizes of Llama 2 were trained but not released?", "expected_sources": ["llama2.pdf"], "expected_pages": [4], "expected_keywords": ["34B", "34 B"], "cross_lingual": false}
+{"id": "en-006", "lang": "en", "question": "How many prompts were used in the helpfulness human evaluation of Llama 2-Chat?", "expected_sources": ["llama2.pdf"], "expected_pages": [3], "expected_keywords": ["4k", "4,000", "4000"], "cross_lingual": false}
+{"id": "mix-001", "lang": "zh", "question": "Llama 2 的训练数据增加了多少？", "expected_sources": ["llama2.pdf"], "expected_pages": [4], "expected_keywords": ["40%"], "cross_lingual": true}
+{"id": "mix-002", "lang": "en", "question": "What is Zhang Sanjiu's blood pressure and blood glucose?", "expected_sources": ["健康档案.pdf"], "expected_keywords": ["135/85", "6.8"], "cross_lingual": true}

@@ -1,0 +1,52 @@
+# =============================================================================
+# bilingual_rag — 中英双语 RAG / Chinese-English RAG
+# -----------------------------------------------------------------------------
+# 安装 / Install:
+#     python -m venv .venv
+#     .venv\Scripts\activate          (Windows)
+#     source .venv/bin/activate       (macOS / Linux)
+#     pip install -r requirements.txt
+#
+# 需要 Python 3.11 – 3.13
+# Requires Python 3.11 – 3.13.
+# 原因：onnxruntime / tokenizers 等 chromadb 依赖目前只提供到 cp314 的 Windows 轮子，
+# Python 3.15 上 pip 会长时间回溯后失败（Could not find a version that satisfies ...）。
+# Reason: chromadb's compiled deps (onnxruntime, tokenizers, ...) ship wheels only up
+# to cp314; on Python 3.15 pip backtracks and finally fails.
+#
+# 本地嵌入模型（可选，离线语义检索）见 requirements-local.txt
+# Local embedding models (optional) are listed in requirements-local.txt
+# =============================================================================
+
+# --- LangChain 1.2 line ------------------------------------------------------
+langchain==1.2.18
+langchain-core==1.8.5
+langchain-text-splitters==1.2.0
+langchain-chroma==1.2.0
+langchain-openai==1.2.2
+
+# --- Vector database ---------------------------------------------------------
+chromadb==1.5.9
+
+# --- Text processing / 文本处理 ----------------------------------------------
+numpy==2.5.5
+orjson==3.13.0           # fast JSON for the local vector store (5-10x on big corpora)
+pypdf==7.2.0
+fonttools==4.69.1        # better PDF font/CMap decoding (CFF fonts), used by pypdf
+jieba==0.42.1            # Chinese word segmentation / 中文分词
+
+# --- Configuration -----------------------------------------------------------
+python-dotenv==1.2.4
+pyyaml==6.0.4            # rag_config.yaml
+pydantic==2.14.4
+
+# --- API service + CLI output ------------------------------------------------
+fastapi==0.165.0
+uvicorn==0.55.0
+rich==15.0.0
+
+# --- 扫描版 PDF 的 OCR（可选）/ OCR for scanned PDFs (optional) ---------------
+# 需要时额外安装：pip install -r requirements-ocr.txt
+# Windows 使用系统自带 OCR；Linux/macOS 使用 Tesseract。
+# Install with: pip install -r requirements-ocr.txt
+# Windows uses the built-in OCR engine; Linux/macOS use Tesseract.

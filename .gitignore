@@ -1,0 +1,22 @@
+# --- Python ---------------------------------------------------------------
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+.probe-venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# --- Project data / 运行数据 ----------------------------------------------
+data/
+.env
+
+# --- OS / editor ----------------------------------------------------------
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

@@ -1,0 +1,2 @@
+# Development / test extras (not needed to run the project).
+httpx==0.29.0

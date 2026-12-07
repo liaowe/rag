@@ -1,0 +1,24 @@
+# Optional OCR support for scanned PDFs (pages without a text layer).
+# 可选：扫描版 PDF 的 OCR 支持（没有文本层的页面）。
+#
+#     pip install -r requirements-ocr.txt
+#
+# Windows 10/11：默认使用系统自带的 Windows OCR（winsdk），无需安装额外程序，
+# 中文识别用 zh-Hans-CN 语言包；本机（旧 CPU）也能跑，不依赖 AVX2。
+# Windows: uses the built-in Windows OCR engine through winsdk. No extra binary,
+#          works on older CPUs, Chinese via the zh-Hans-CN language pack.
+#
+# Linux / macOS：使用 Tesseract，需要先安装 tesseract 可执行文件与中文语言包：
+#     sudo apt install tesseract-ocr tesseract-ocr-chi-sim      # Debian/Ubuntu
+#     brew install tesseract tesseract-lang                     # macOS
+# 然后在 .env 里设置 BRAG_TESSERACT_CMD（可选）与 BRAG_OCR_BACKEND=tesseract。
+# Non-Windows: install the Tesseract binary, then set BRAG_OCR_BACKEND=tesseract.
+
+pypdfium2==5.15.2
+pillow==13.0.0
+
+# Windows OCR backend (Windows 10+ only)
+winsdk==1.0.0b10; sys_platform == "win32"
+
+# Tesseract backend (all platforms; needs the tesseract binary)
+pytesseract==0.3.13

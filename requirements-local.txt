@@ -1,0 +1,16 @@
+# Optional: local, offline embedding models (no API key required).
+# 可选：本地离线向量模型。体积较大（PyTorch + 模型权重），按需安装。
+#
+#     pip install -r requirements-local.txt
+#     # 然后在 .env 中设置 / then set in .env:
+#     BRAG_EMBED_PROVIDER=local
+#     BRAG_EMBED_MODEL=BAAI/bge-small-zh-v1.5
+#
+# 推荐模型 / recommended models:
+#   BAAI/bge-small-zh-v1.5            中文优先，约 95 MB，CPU 很快
+#   BAAI/bge-m3                       中英跨语言效果最好，约 2 GB
+#   intfloat/multilingual-e5-small    中英均衡，约 470 MB
+
+langchain-huggingface==1.3.0
+sentence-transformers>=5.0,<7.0
+torch>=2.4            # CPU 版本即可 / the CPU wheel is enough
