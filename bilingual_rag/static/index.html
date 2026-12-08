@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>双语 RAG 问答</title>
+<title>双语RAG问答</title>
 <style>
   /* ====================================================================== */
   /* Design tokens                                                          */
@@ -1401,7 +1401,7 @@
     <div class="brand">
       <div class="logo" aria-hidden="true">RAG</div>
       <div class="brand-text">
-        <h1 data-i18n="brand">双语 RAG 问答</h1>
+        <h1 data-i18n="brand">双语RAG问答</h1>
         <p data-i18n="brandSub">中英文知识库 · 检索增强生成</p>
       </div>
     </div>
@@ -1599,8 +1599,8 @@
   /* ==================================================================== */
   var I18N = {
     zh: {
-      pageTitle: '双语 RAG 问答',
-      brand: '双语 RAG 问答',
+      pageTitle: '双语RAG问答',
+      brand: '=双  语  RAG  问  答=',
       brandSub: '中英文知识库 · 检索增强生成',
       langSwitchLabel: '界面语言',
       themeToDark: '切换到深色模式',
@@ -1639,13 +1639,15 @@
       placeholder: '用中文或英文提问，例如：文档的核心观点是什么？',
       welcomeTitle: '开始提问吧',
       welcomeBody: '回答会基于已索引的文档，并标注 [1] [2] 等引用出处。',
-      example1: '这份文档的主要内容是什么？',
-      example2: 'Summarize the key points of the knowledge base.',
+      example1: '降龙十八掌有哪些招式？',
+	  example2: '哪些人物是姑苏慕容的？',
+      example3: 'Summarize the key points of the knowledge base.',	  
       you: '你',
       assistant: '助手',
       badgeExtractive: '抽取式',
       badgeLlm: '大模型',
       badgeLlmDeep: '多跳汇总',
+      badgeLlmEnum: '全量枚举',
       badgeInsufficient: '资料不足',
       badgeKnowledge: '模型知识',
       badgeEmpty: '无结果',
@@ -1747,6 +1749,7 @@
       badgeExtractive: 'extractive',
       badgeLlm: 'llm',
       badgeLlmDeep: 'aggregation',
+      badgeLlmEnum: 'enumeration',
       badgeInsufficient: 'insufficient',
       badgeKnowledge: 'model knowledge',
       badgeEmpty: 'empty',
@@ -1940,6 +1943,7 @@
   function modeLabel(mode) {
     if (mode === 'llm') return t('badgeLlm');
     if (mode === 'llm_deep') return t('badgeLlmDeep');
+    if (mode === 'llm_enum') return t('badgeLlmEnum');
     if (mode === 'empty') return t('badgeEmpty');
     if (mode === 'retrieval') return t('badgeRetrieval');
     if (mode === 'extractive') return t('badgeExtractive');
@@ -2311,7 +2315,7 @@
     body.textContent = t('welcomeBody');
 
     var examples = el('div', 'welcome-examples');
-    ['example1', 'example2'].forEach(function (key) {
+    ['example1', 'example2', 'example3'].forEach(function (key) {
       var button = el('button', 'example-chip');
       button.type = 'button';
       button.setAttribute('data-i18n', key);

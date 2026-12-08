@@ -1,0 +1,81 @@
+"""Enumeration questions: "XX 有哪些招式 / 成员 / 名称？".
+
+A single top-k retrieval returns only the two or three passages that happen to match the
+question embedding; the full list lives scattered across many chapters.  This module
+scans the whole (scoped) corpus for the topic term, then asks the model to extract the
+item names from batches of those passages, merging the results in reading order.
+"""
+
+from __future__ import annotations
+
+import re
+from typing import Any, Dict, List, Optional, Sequence
+
+from bilingual_rag.logging_utils import get_logger
+from bilingual_rag.timeline import book_key, volume_of_source
+
+logger = get_logger("enumerate")
+
+LIST_HINTS = (
+    "有哪些", "哪些", "名单", "列出", "列举", "都有什么", "都有哪些", "全部",
+    "招式", "名称", "成员", "清单", "一览",
+)
+TERM_PATTERN = re.compile(
+    r"([\u4e00-\u9fffA-Za-z0-9]{2,16}?)(?:都|一共|总共)?"
+    r"(?:有哪些|包括哪些|都有哪些|有哪几|有几种|的?(?:招式|名称|成员|名单|清单))"
+)
+
+
+def is_enumeration_question(question: str) -> bool:
+    lowered = (question or "").lower()
+    if not any(hint in lowered for hint in LIST_HINTS):
+        return False
+    return bool(TERM_PATTERN.search(question)) or "招式" in question or "名单" in question
+
+
+def question_term(question: str) -> str:
+    match = TERM_PATTERN.search(question or "")
+    if match:
+        term = match.group(1).strip(" 　的")
+        if term and term not in ("它", "他", "她", "这个", "这些"):
+            return term
+    return ""
+
+
+def _order(doc: Any):
+    meta = doc.metadata
+    return (
+        book_key(str(meta.get("source", ""))),
+        volume_of_source(str(meta.get("source", ""))),
+        int(meta.get("page", 0) or 0),
+        int(meta.get("chunk_index", 0) or 0),
+    )
+
+
+def scan_term_chunks(
+    documents: Sequence[Any],
+    term: str,
+    limit: int = 120,
+    subject: Optional[str] = None,
+) -> List[Any]:
+    """All chunks mentioning ``term`` in reading order (optionally with the subject)."""
+    if not term:
+        return []
+    matches = [
+        doc for doc in documents
+        if term in doc.page_content and (not subject or subject in doc.page_content)
+    ]
+    matches.sort(key=_order)
+    logger.info("enumeration scan for %r: %d/%d chunks", term, len(matches), len(documents))
+    return matches[:limit]
+
+
+def first_seen_order(items: Sequence[str], chunks: Sequence[Any]) -> List[str]:
+    """Order extracted items by where they first occur in the scanned chunks."""
+    position: Dict[str, int] = {}
+    for index, chunk in enumerate(chunks):
+        text = chunk.page_content
+        for item in items:
+            if item in text and item not in position:
+                position[item] = index
+    return sorted(items, key=lambda item: position.get(item, 10**6))

@@ -28,6 +28,12 @@ from typing import Any, Callable, Dict, Iterator, List, Optional, Sequence, Tupl
 
 from bilingual_rag.chunking import BilingualSplitter, ChunkStats
 from bilingual_rag.config import Settings
+from bilingual_rag.enumerate import (
+    first_seen_order,
+    is_enumeration_question,
+    question_term,
+    scan_term_chunks,
+)
 from bilingual_rag.llm import build_chat_model, describe_llm
 from bilingual_rag.loaders import (
     LoadStats,
@@ -40,6 +46,8 @@ from bilingual_rag.prompts import (
     GROUNDED_FALLBACK,
     build_condense_prompt,
     build_deep_prompt,
+    build_enum_prompt,
+    build_enum_extract_prompt,
     build_entity_filter_prompt,
     build_expansion_prompt,
     build_knowledge_prompt,
@@ -371,6 +379,8 @@ class RagEngine:
         self._knowledge_prompt = build_knowledge_prompt()
         self._deep_prompt = build_deep_prompt()
         self._entity_prompt = build_entity_filter_prompt()
+        self._enum_prompt = build_enum_prompt()
+        self._enum_extract_prompt = build_enum_extract_prompt()
         self._answer_cache: "OrderedDict[str, Answer]" = OrderedDict()
         self._plan_cache: "OrderedDict[str, Dict[str, Any]]" = OrderedDict()
         self._narrative: Optional[NarrativeIndex] = None
@@ -726,8 +736,15 @@ class RagEngine:
 
         merged_where = self._merge_where(where, lang)
         deep = self._should_deep(query)
+        enum_result = None
         retrieval_started = time.perf_counter()
-        if deep:
+        if self._enum_enabled() and is_enumeration_question(query):
+            enum_result = self._prepare_enumeration(query, k, merged_where)
+        if enum_result is not None:
+            chunks, groups, stage_timings, occurrences, term, items = enum_result
+            sub_queries = list(groups)
+            deep = False
+        elif deep:
             chunks, groups, stage_timings, occurrences = self._prepare_deep(
                 query, k, merged_where
             )
@@ -759,6 +776,8 @@ class RagEngine:
             return answer
 
         budget = self.settings.max_context_chars
+        if enum_result is not None:
+            budget = max(budget, 20000)  # a full list needs many passages
         if deep:
             budget = max(budget, 12000)  # aggregation needs more evidence in context
         used_chunks, context = select_context_chunks(chunks, budget)
@@ -766,7 +785,10 @@ class RagEngine:
         generation_started = time.perf_counter()
         usage: Dict[str, Any] = {}
         if self.llm is not None:
-            if deep:
+            if enum_result is not None:
+                text, usage = self._generate_enum(context, question, term, items, used_chunks)
+                mode = "llm_enum"
+            elif deep:
                 citation_of = {
                     (chunk.chunk_id or chunk.text[:80]): position
                     for position, chunk in enumerate(used_chunks, start=1)
@@ -791,7 +813,7 @@ class RagEngine:
 
         if (
             self.settings.grounded_only
-            and mode in ("llm", "llm_deep")
+            and mode in ("llm", "llm_deep", "llm_enum")
             and not _has_citation(text)
             and len(text.strip()) < 80
         ):
@@ -841,7 +863,14 @@ class RagEngine:
 
         merged_where = self._merge_where(where, lang)
         deep = self._should_deep(query)
-        if deep:
+        enum_result = None
+        if self._enum_enabled() and is_enumeration_question(query):
+            enum_result = self._prepare_enumeration(query, k, merged_where)
+        if enum_result is not None:
+            chunks, groups, _stage, occurrences, term, items = enum_result
+            sub_queries = list(groups)
+            deep = False
+        elif deep:
             chunks, groups, _stage, occurrences = self._prepare_deep(query, k, merged_where)
             sub_queries = list(groups)
         else:
@@ -850,6 +879,8 @@ class RagEngine:
             occurrences = []
 
         budget = self.settings.max_context_chars
+        if enum_result is not None:
+            budget = max(budget, 20000)
         if deep:
             budget = max(budget, 12000)
         used_chunks, context = select_context_chunks(chunks, budget)
@@ -886,16 +917,24 @@ class RagEngine:
 
         from langchain_core.output_parsers import StrOutputParser
 
-        if deep:
-            bind_kwargs: Dict[str, Any] = {
-                "max_tokens": max(2048, self.settings.llm_max_tokens)
+        bind_kwargs: Dict[str, Any] = {"max_tokens": max(2048, self.settings.llm_max_tokens)}
+        thinking = (self.settings.thinking or "auto").lower()
+        if "deepseek" in (self.settings.llm_model or "").lower():
+            enabled = thinking in ("auto", "on")
+            bind_kwargs["extra_body"] = {
+                "thinking": {"type": "enabled" if enabled else "disabled"}
             }
-            thinking = (self.settings.thinking or "auto").lower()
-            if "deepseek" in (self.settings.llm_model or "").lower():
-                enabled = thinking in ("auto", "on")
-                bind_kwargs["extra_body"] = {
-                    "thinking": {"type": "enabled" if enabled else "disabled"}
-                }
+
+        if enum_result is not None:
+            chain = self._enum_prompt | self.llm.bind(**bind_kwargs) | StrOutputParser()
+            chain_inputs = {
+                "term": term,
+                "items": self._items_with_citations(items, used_chunks),
+                "context": context,
+                "question": question,
+            }
+            stream_mode = "llm_enum"
+        elif deep:
             chain = self._deep_prompt | self.llm.bind(**bind_kwargs) | StrOutputParser()
             citation_of = {
                 (chunk.chunk_id or chunk.text[:80]): position
@@ -1004,7 +1043,166 @@ class RagEngine:
         self._narrative_sources = key
         return self._narrative
 
-    # -------------------------------------------------------- deep retrieval
+    # ------------------------------------------------------------ enumeration
+    def _enum_enabled(self) -> bool:
+        return (self.settings.enumeration or "auto").lower() != "off" and self.llm is not None
+
+    def _prepare_enumeration(
+        self,
+        query: str,
+        k: Optional[int],
+        where: Optional[Dict[str, Any]],
+    ) -> Optional[Tuple[List[ScoredChunk], Dict[str, List[ScoredChunk]], Dict[str, float],
+                        List[Any], str, List[str]]]:
+        """Scan the corpus for the topic term and extract the full item list."""
+        self.ensure_ready()
+        timings: Dict[str, float] = {"scan_ms": 0.0, "extract_ms": 0.0}
+
+        plan = self._expand_plan(query)
+        term = question_term(query)
+        if not term and plan.get("entities"):
+            first = plan["entities"][0]
+            term = str(first.get("name") if isinstance(first, dict) else first) or ""
+        if not term:
+            return None
+
+        started = time.perf_counter()
+        documents = self.store.get_all()
+        docs = scan_term_chunks(documents, term, limit=int(self.settings.enum_scan_limit))
+        timings["scan_ms"] = (time.perf_counter() - started) * 1000
+        if not docs:
+            return None
+
+        started = time.perf_counter()
+        items = self._extract_items(term, docs)
+        scanned = {self._doc_key(doc) for doc in docs}
+        # crawl: passages that name a discovered item but never repeat the topic term
+        for _ in range(2):
+            if not items:
+                break
+            extra = []
+            for doc in documents:
+                if self._doc_key(doc) in scanned:
+                    continue
+                if any(item in doc.page_content for item in items):
+                    extra.append(doc)
+                    if len(extra) >= 60:
+                        break
+            if not extra:
+                break
+            extra.sort(key=lambda doc: (
+                str(doc.metadata.get("source", "")),
+                int(doc.metadata.get("page", 0) or 0),
+                int(doc.metadata.get("chunk_index", 0) or 0),
+            ))
+            before = set(items)
+            for name in self._extract_items(term, extra):
+                if name not in before:
+                    items.append(name)
+            scanned.update(self._doc_key(doc) for doc in extra)
+            docs.extend(extra)
+            if set(items) == before:
+                break
+        timings["extract_ms"] = (time.perf_counter() - started) * 1000
+        if not items:
+            return None
+        items = first_seen_order(items, docs)
+
+        chunks: List[ScoredChunk] = []
+        seen: set = set()
+        for doc in docs:
+            key = str(doc.metadata.get("chunk_id", "")) or doc.page_content[:80]
+            if key in seen:
+                continue
+            seen.add(key)
+            chunks.append(
+                ScoredChunk(document=doc, score=1.0, vector_score=0.0,
+                            bm25_score=0.0, neighbor=False)
+            )
+        groups = {f"{term} 候选片段": chunks}
+        logger.info("enumeration %r: %d chunks -> %d items", term, len(chunks), len(items))
+        return chunks, groups, timings, [], term, items
+
+    @staticmethod
+    def _doc_key(doc: Any) -> str:
+        return str(doc.metadata.get("chunk_id", "")) or doc.page_content[:80]
+
+    def _extract_items(self, term: str, docs: Sequence[Any]) -> List[str]:
+        from langchain_core.output_parsers import StrOutputParser
+
+        model = self.llm.bind(
+            max_tokens=512, temperature=0.0,
+            extra_body={"thinking": {"type": "disabled"}},
+        )
+        chain = self._enum_extract_prompt | model | StrOutputParser()
+        batch = 6
+        max_batches = max(1, int(self.settings.enum_max_batches))
+        items: List[str] = []
+        seen: set = set()
+        for start in range(0, min(len(docs), batch * max_batches), batch):
+            group = docs[start:start + batch]
+            passages = "\n\n".join(
+                f"[{position}] {doc.page_content[:1500]}"
+                for position, doc in enumerate(group, start=1)
+            )
+            try:
+                raw = chain.invoke({"term": term, "passages": passages})
+            except Exception as exc:  # pragma: no cover - network issues
+                logger.warning("enumeration extraction failed: %s", exc)
+                break
+            for name in _parse_str_list(raw):
+                name = name.strip()
+                if 2 <= len(name) <= 20 and name not in seen:
+                    seen.add(name)
+                    items.append(name)
+        return items
+
+    @staticmethod
+    def _items_with_citations(
+        items: Sequence[str], used_chunks: Sequence[ScoredChunk]
+    ) -> str:
+        lines: List[str] = []
+        for item in items:
+            mark = next(
+                (position for position, chunk in enumerate(used_chunks, start=1)
+                 if item in chunk.text),
+                None,
+            )
+            lines.append(f"- {item}" + (f" [{mark}]" if mark else ""))
+        return "\n".join(lines)
+
+    def _generate_enum(
+        self,
+        context: str,
+        question: str,
+        term: str,
+        items: Sequence[str],
+        used_chunks: Sequence[ScoredChunk],
+    ) -> Tuple[str, Dict[str, Any]]:
+        from langchain_core.output_parsers import StrOutputParser
+
+        bind_kwargs: Dict[str, Any] = {"max_tokens": max(2048, self.settings.llm_max_tokens)}
+        thinking = (self.settings.thinking or "auto").lower()
+        if "deepseek" in (self.settings.llm_model or "").lower():
+            enabled = thinking in ("auto", "on")
+            bind_kwargs["extra_body"] = {
+                "thinking": {"type": "enabled" if enabled else "disabled"}
+            }
+        try:
+            model = self.llm.bind(**bind_kwargs)
+            message = (self._enum_prompt | model).invoke({
+                "term": term,
+                "items": self._items_with_citations(items, used_chunks),
+                "context": context,
+                "question": question,
+            })
+            text = StrOutputParser().invoke(message)
+            return text.strip(), _extract_usage(message)
+        except Exception as exc:  # pragma: no cover - network issues
+            logger.error("enumeration generation failed: %s", exc)
+            return self._generate(context, question)
+
+    # --------------------------------------------------------- deep retrieval
     _AGGREGATION_HINTS = (
         "顺序", "先后", "排序", "依次", "分别", "各自", "每个", "各个", "逐一",
         "有哪些", "都有谁", "哪几", "几个", "列表", "列出", "对比", "比较",

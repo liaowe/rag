@@ -242,6 +242,20 @@ class RetrievalQualityTest(unittest.TestCase):
         engine = RagEngine(self.settings.replace(agentic_retrieval="off"), llm=fake)
         self.assertFalse(engine._should_deep("列出所有老婆的先后顺序"))
 
+    def test_enumeration_mode_scans_whole_corpus(self):
+        (self.settings.input_dir / "武功.txt").write_text(
+            "降龙十八掌的招式有亢龙有悔、飞龙在天、神龙摆尾。", encoding="utf-8"
+        )
+        fake = FakeChatModel(
+            expansion=["亢龙有悔", "飞龙在天", "神龙摆尾"],
+            answer="招式：亢龙有悔、飞龙在天、神龙摆尾 [1]。",
+        )
+        engine = RagEngine(self.settings, llm=fake)
+        engine.index(rebuild=True)
+        answer = engine.ask("降龙十八掌有哪些招式？", use_cache=False)
+        self.assertEqual(answer.mode, "llm_enum")
+        self.assertIn("亢龙有悔", answer.text)
+
     def test_citation_brackets_are_tolerated(self):
         engine = RagEngine(self.settings, llm=None)
         engine.index(rebuild=True)

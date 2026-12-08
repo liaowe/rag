@@ -217,6 +217,52 @@ def build_expansion_prompt() -> ChatPromptTemplate:
     return ChatPromptTemplate.from_messages([("human", EXPANSION_PROMPT)])
 
 
+ENUM_EXTRACT_PROMPT = """Read the passages below and list every NAME of "{term}" that they contain.
+Output every distinct name you can find (moves, chapters, items, members, …), keeping the
+exact spelling used in the text. Do not translate, do not explain, do not merge similar
+names. A passage may mention an individual name without repeating "{term}" — include it
+if the context clearly shows it belongs to {term}. If a passage contains none, ignore it.
+
+Passages:
+{passages}
+
+Output ONLY a JSON array of strings, e.g. ["name 1", "name 2"]. If nothing is found: []
+JSON array:"""
+
+ENUM_SYSTEM_PROMPT = """You are answering an ENUMERATION question from a knowledge base.
+
+Question: {question}
+Topic term: {term}
+
+The corpus was scanned for every passage mentioning "{term}", and the candidate names below
+were extracted from those passages (in order of first appearance in the corpus):
+
+{items}
+
+Method:
+1. Produce ONE numbered list with the COMPLETE set of items.
+2. For every item that the corpus passages support, cite the passage number(s), e.g. [3].
+3. If the topic implies a fixed count (e.g. "十八掌" = 18, "七人" = 7), try to reach that
+   count: list the corpus-confirmed items first, then fill the remainder from general
+   knowledge and mark those "(语料未收录，无引文)".
+4. Never invent corpus citations for items you filled from general knowledge.
+5. Do not silently drop candidates that the extraction found.
+6. Answer in the same language as the question, directly, without repeating the question.
+
+--- CONTEXT PASSAGES ---
+{context}
+--- END OF CONTEXT ---
+"""
+
+
+def build_enum_extract_prompt() -> ChatPromptTemplate:
+    return ChatPromptTemplate.from_messages([("human", ENUM_EXTRACT_PROMPT)])
+
+
+def build_enum_prompt() -> ChatPromptTemplate:
+    return ChatPromptTemplate.from_messages([("human", ENUM_SYSTEM_PROMPT)])
+
+
 def build_rerank_prompt() -> ChatPromptTemplate:
     return ChatPromptTemplate.from_messages([("human", RERANK_PROMPT)])
 

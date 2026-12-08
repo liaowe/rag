@@ -189,6 +189,9 @@ _SECTION_FIELDS: Dict[str, Dict[str, str]] = {
         "timeline_mode": "timeline_mode",
         "entity_discovery": "entity_discovery",
         "timeline_meeting": "timeline_meeting",
+        "enumeration": "enumeration",
+        "enum_scan_limit": "enum_scan_limit",
+        "enum_max_batches": "enum_max_batches",
     },
     "ocr": {
         "mode": "ocr_mode",
@@ -408,6 +411,9 @@ def _env_field_values(base: Path = PROJECT_ROOT) -> Dict[str, Any]:
     take("timeline_mode", "BRAG_TIMELINE_MODE")
     take("entity_discovery", "BRAG_ENTITY_DISCOVERY")
     take("timeline_meeting", "BRAG_TIMELINE_MEETING")
+    take("enumeration", "BRAG_ENUMERATION")
+    take("enum_scan_limit", "BRAG_ENUM_SCAN_LIMIT")
+    take("enum_max_batches", "BRAG_ENUM_MAX_BATCHES")
     # llm extras
     take("grounded_only", "BRAG_GROUNDED_ONLY")
     take("thinking", "BRAG_LLM_THINKING")
@@ -502,6 +508,9 @@ class Settings:
     timeline_mode: str = "auto"      # auto | on | off — chapter/first-appearance timeline
     entity_discovery: str = "auto"   # auto (planner gave too few) | on | off
     timeline_meeting: str = "introduced"  # mention | introduced (正式相识口径)
+    enumeration: str = "auto"        # auto | on | off — "有哪些招式/名单" 全量扫描
+    enum_scan_limit: int = 120       # 最多扫描多少个提到该词的片段
+    enum_max_batches: int = 8        # 抽取批次上限（每批 6 段）
 
     # ------------------------------------------------------------------ api
     api_host: str = "127.0.0.1"
@@ -565,6 +574,12 @@ class Settings:
             raise ValueError("retrieval.entity_discovery must be 'auto', 'on' or 'off'")
         if self.timeline_meeting not in ("mention", "introduced"):
             raise ValueError("retrieval.timeline_meeting must be 'mention' or 'introduced'")
+        if self.enumeration not in ("auto", "on", "off"):
+            raise ValueError("retrieval.enumeration must be 'auto', 'on' or 'off'")
+        if self.enum_scan_limit < 10:
+            raise ValueError("retrieval.enum_scan_limit must be >= 10")
+        if self.enum_max_batches < 1:
+            raise ValueError("retrieval.enum_max_batches must be >= 1")
         if self.chunk_overlap >= self.chunk_size:
             raise ValueError("chunk_overlap must be smaller than chunk_size")
         if not 0.0 <= self.alpha <= 1.0:
@@ -679,7 +694,7 @@ class Settings:
             f"  quality        : expansion={self.query_expansion}({self.expansion_count}) "
             f"rerank={self.rerank} agentic={self.agentic_retrieval} "
             f"timeline={self.timeline_mode}/{self.timeline_meeting} "
-            f"grounded_only={self.grounded_only} "
+            f"enum={self.enumeration} grounded_only={self.grounded_only} "
             f"thinking={self.thinking}",
         ]
         warnings = self.config_warnings_list
