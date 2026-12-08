@@ -509,8 +509,8 @@ class Settings:
     entity_discovery: str = "auto"   # auto (planner gave too few) | on | off
     timeline_meeting: str = "introduced"  # mention | introduced (正式相识口径)
     enumeration: str = "auto"        # auto | on | off — "有哪些招式/名单" 全量扫描
-    enum_scan_limit: int = 120       # 最多扫描多少个提到该词的片段
-    enum_max_batches: int = 8        # 抽取批次上限（每批 6 段）
+    enum_scan_limit: int = 200       # 最多扫描多少个提到该词的片段
+    enum_max_batches: int = 12       # 抽取批次上限（每批 6 段）
 
     # ------------------------------------------------------------------ api
     api_host: str = "127.0.0.1"

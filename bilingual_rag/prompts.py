@@ -255,6 +255,32 @@ Method:
 """
 
 
+ENUM_FILTER_PROMPT = """The user asked about "{term}", which has a known fixed list of items.
+Below are quoted phrases found in the source documents, next to words like 一招/掌/使.
+Keep ONLY the phrases that are actual NAMES belonging to "{term}" (its moves / members /
+items). Use your knowledge of "{term}" to reject other people's moves, places and nicknames.
+Keep at most {limit} names; prefer the ones you are confident about. Keep exact spelling.
+
+Candidates: {candidates}
+
+Output ONLY a JSON array of the names you keep.
+JSON array:"""
+
+
+ENUM_CANONICAL_PROMPT = """List the complete, canonical names of "{term}" (for example the eighteen moves of
+降龙十八掌, or the members of a group). Use the standard/well-known list. Output ONLY a
+JSON array of names, in the usual order, no explanations.
+JSON array:"""
+
+
+def build_enum_canonical_prompt() -> ChatPromptTemplate:
+    return ChatPromptTemplate.from_messages([("human", ENUM_CANONICAL_PROMPT)])
+
+
+def build_enum_filter_prompt() -> ChatPromptTemplate:
+    return ChatPromptTemplate.from_messages([("human", ENUM_FILTER_PROMPT)])
+
+
 def build_enum_extract_prompt() -> ChatPromptTemplate:
     return ChatPromptTemplate.from_messages([("human", ENUM_EXTRACT_PROMPT)])
 

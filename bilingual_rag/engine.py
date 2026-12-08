@@ -31,6 +31,7 @@ from bilingual_rag.config import Settings
 from bilingual_rag.enumerate import (
     first_seen_order,
     is_enumeration_question,
+    mine_quoted_items,
     question_term,
     scan_term_chunks,
 )
@@ -48,6 +49,8 @@ from bilingual_rag.prompts import (
     build_deep_prompt,
     build_enum_prompt,
     build_enum_extract_prompt,
+    build_enum_filter_prompt,
+    build_enum_canonical_prompt,
     build_entity_filter_prompt,
     build_expansion_prompt,
     build_knowledge_prompt,
@@ -381,6 +384,8 @@ class RagEngine:
         self._entity_prompt = build_entity_filter_prompt()
         self._enum_prompt = build_enum_prompt()
         self._enum_extract_prompt = build_enum_extract_prompt()
+        self._enum_filter_prompt = build_enum_filter_prompt()
+        self._enum_canonical_prompt = build_enum_canonical_prompt()
         self._answer_cache: "OrderedDict[str, Answer]" = OrderedDict()
         self._plan_cache: "OrderedDict[str, Dict[str, Any]]" = OrderedDict()
         self._narrative: Optional[NarrativeIndex] = None
@@ -777,7 +782,7 @@ class RagEngine:
 
         budget = self.settings.max_context_chars
         if enum_result is not None:
-            budget = max(budget, 20000)  # a full list needs many passages
+            budget = max(budget, 32000)  # every extracted item needs its evidence passage
         if deep:
             budget = max(budget, 12000)  # aggregation needs more evidence in context
         used_chunks, context = select_context_chunks(chunks, budget)
@@ -880,7 +885,7 @@ class RagEngine:
 
         budget = self.settings.max_context_chars
         if enum_result is not None:
-            budget = max(budget, 20000)
+            budget = max(budget, 32000)
         if deep:
             budget = max(budget, 12000)
         used_chunks, context = select_context_chunks(chunks, budget)
@@ -1075,6 +1080,14 @@ class RagEngine:
 
         started = time.perf_counter()
         items = self._extract_items(term, docs)
+        canonical = self._enum_canonical(term)
+        if canonical:
+            items = canonical + [name for name in items if name not in canonical]
+        mined = mine_quoted_items(documents)
+        if mined:
+            for name in self._filter_enum_candidates(term, mined):
+                if name not in items:
+                    items.append(name)
         scanned = {self._doc_key(doc) for doc in docs}
         # crawl: passages that name a discovered item but never repeat the topic term
         for _ in range(2):
@@ -1110,7 +1123,39 @@ class RagEngine:
 
         chunks: List[ScoredChunk] = []
         seen: set = set()
-        for doc in docs:
+
+        # one evidence chunk per item, so every corpus-confirmed name can be cited
+        evidence: Dict[str, Any] = {}
+        for doc in documents:
+            text = doc.page_content
+            for item in items:
+                if item not in evidence and item in text:
+                    evidence[item] = doc
+            if len(evidence) == len(items):
+                break
+
+        # keep the list to the implied size: canonical order first, then corpus-backed
+        count = self._enum_count(term)
+        if count:
+            if canonical:
+                items = list(canonical[:count])
+                for name in [name for name in evidence if name not in items]:
+                    if len(items) >= count:
+                        break
+                    items.append(name)
+            else:
+                backed = [item for item in items if item in evidence]
+                rest = [item for item in items if item not in evidence]
+                items = (backed + rest)[:count]
+
+        ordered_evidence = [evidence[item] for item in items if item in evidence]
+        ordered_evidence.sort(key=lambda doc: (
+            str(doc.metadata.get("source", "")),
+            int(doc.metadata.get("page", 0) or 0),
+            int(doc.metadata.get("chunk_index", 0) or 0),
+        ))
+
+        for doc in list(ordered_evidence) + list(docs):
             key = str(doc.metadata.get("chunk_id", "")) or doc.page_content[:80]
             if key in seen:
                 continue
@@ -1122,6 +1167,65 @@ class RagEngine:
         groups = {f"{term} 候选片段": chunks}
         logger.info("enumeration %r: %d chunks -> %d items", term, len(chunks), len(items))
         return chunks, groups, timings, [], term, items
+
+    def _enum_canonical(self, term: str) -> List[str]:
+        """Ask the model for the canonical full list of the topic."""
+        try:
+            from langchain_core.output_parsers import StrOutputParser
+
+            model = self.llm.bind(
+                max_tokens=512, temperature=0.0,
+                extra_body={"thinking": {"type": "disabled"}},
+            )
+            chain = self._enum_canonical_prompt | model | StrOutputParser()
+            raw = chain.invoke({"term": term})
+            names = [name.strip() for name in _parse_str_list(raw)]
+            return [name for name in names if 2 <= len(name) <= 20][:30]
+        except Exception as exc:  # pragma: no cover - network issues
+            logger.warning("canonical enumeration failed: %s", exc)
+            return []
+
+    def _filter_enum_candidates(self, term: str, candidates: Sequence[str]) -> List[str]:
+        """Keep only the quoted candidates that really belong to ``term``."""
+        if not candidates:
+            return []
+        limit = self._enum_count(term)
+        try:
+            from langchain_core.output_parsers import StrOutputParser
+
+            model = self.llm.bind(
+                max_tokens=512, temperature=0.0,
+                extra_body={"thinking": {"type": "disabled"}},
+            )
+            chain = self._enum_filter_prompt | model | StrOutputParser()
+            kept: List[str] = []
+            group_size = 150
+            for start in range(0, min(len(candidates), 600), group_size):
+                group = list(candidates[start:start + group_size])
+                raw = chain.invoke({
+                    "term": term,
+                    "candidates": "、".join(group),
+                    "limit": limit or 20,
+                })
+                for name in _parse_str_list(raw):
+                    if name in group and name not in kept:
+                        kept.append(name)
+            return kept
+        except Exception as exc:  # pragma: no cover - network issues
+            logger.warning("enumeration candidate filtering failed: %s", exc)
+            return []
+
+    @staticmethod
+    def _enum_count(term: str) -> int:
+        """Infer a fixed count from the term, e.g. 降龙十八掌 -> 18."""
+        from bilingual_rag.timeline import cn_to_int
+
+        match = re.search(r"([一二三四五六七八九十百]{2,4})", term or "")
+        if match:
+            value = cn_to_int(match.group(1))
+            if 2 <= value <= 200:
+                return value
+        return 0
 
     @staticmethod
     def _doc_key(doc: Any) -> str:

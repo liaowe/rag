@@ -126,8 +126,8 @@ retrieval:
   # 枚举类问题（"有哪些招式/名单/成员"）：全量扫描提到该词的片段，分批抽取名称后汇总
   #   auto = 识别到列举类问题时启用；on = 总是；off = 关闭
   enumeration: auto
-  enum_scan_limit: 120          # 最多扫描的片段数
-  enum_max_batches: 8           # 抽取批次上限（每批 6 段）
+  enum_scan_limit: 200          # 最多扫描的片段数
+  enum_max_batches: 12          # 抽取批次上限（每批 6 段）
 
 # -----------------------------------------------------------------------------
 # 扫描版 PDF 的 OCR / OCR for scanned PDFs
