@@ -116,6 +116,26 @@ def language_label(lang: str) -> str:
 # --------------------------------------------------------------------------- #
 # Normalisation
 # --------------------------------------------------------------------------- #
+_QUERY_SPACE_RE = re.compile(r"[ \t\u3000]+")
+_QUERY_TAIL_RE = re.compile(r"[\s?？!！。.,，;；:：]+$")
+
+
+def normalize_query(text: str) -> str:
+    """Normalise a user question for retrieval (display keeps the original).
+
+    * NFKC: full-width digits/Latin/punctuation become half-width, so "ＡＢＣ？" and
+      "ABC?" tokenise the same;
+    * collapse runs of spaces (including 全角空格) left by copy-paste;
+    * strip trailing question marks / periods, which otherwise hurt BM25 matches.
+    """
+    if not text:
+        return ""
+    text = unicodedata.normalize("NFKC", text)
+    text = _QUERY_SPACE_RE.sub(" ", text).strip()
+    text = _QUERY_TAIL_RE.sub("", text).strip()
+    return text
+
+
 def normalize_text(text: str, *, join_wrapped_lines: bool = True) -> str:
     """Clean raw extracted text while preserving paragraph structure.
 

@@ -73,6 +73,7 @@ from bilingual_rag.text_utils import (
     clean_for_display,
     detect_language,
     lexical_overlap,
+    normalize_query,
     split_sentences,
     strip_context_header,
     tokenize,
@@ -684,6 +685,7 @@ class RagEngine:
         expand_neighbors: bool = True,
     ) -> List[SearchHit]:
         self.ensure_ready()
+        query = normalize_query(query)
         where = self._merge_where(where, lang)
         chunks = self.retriever.retrieve(
             query, k=k, where=where, expand_neighbors=expand_neighbors
@@ -732,12 +734,12 @@ class RagEngine:
             self._answer_cache.move_to_end(cache_key)
             return Answer(**{**cached.__dict__, "cached": True})
 
-        query = question
+        query = normalize_query(question)
         rewritten = None
         if history and self.llm is not None:
             rewritten = self._condense_question(question, history)
             if rewritten:
-                query = rewritten
+                query = normalize_query(rewritten) or query
 
         merged_where = self._merge_where(where, lang)
         deep = self._should_deep(query)
@@ -862,9 +864,9 @@ class RagEngine:
         if not question:
             raise ValueError("question must not be empty")
 
-        query = question
+        query = normalize_query(question)
         if history and self.llm is not None:
-            query = self._condense_question(question, history) or question
+            query = normalize_query(self._condense_question(question, history)) or query
 
         merged_where = self._merge_where(where, lang)
         deep = self._should_deep(query)
