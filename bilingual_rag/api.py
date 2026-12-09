@@ -7,8 +7,8 @@ Endpoints
 ---------
 GET  /api/health        liveness + index summary
 GET  /api/stats         collection / language / source statistics
-POST /api/search        retrieval only                {query, k, lang, source}
-POST /api/ask           retrieve + generate           {question, k, lang, source}
+POST /api/search        retrieval only                {query, k, lang, source(s)}
+POST /api/ask           retrieve + generate           {question, k, lang, source(s)}
 POST /api/ask/stream    same, streamed as SSE
 POST /api/index         (re)index the input directory {rebuild, force}
 GET  /ui                single-page chat UI
@@ -21,7 +21,7 @@ import threading
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -44,7 +44,10 @@ class AskRequest(BaseModel):
     question: str = Field(..., min_length=1, description="question in Chinese or English")
     k: Optional[int] = Field(None, ge=1, le=50)
     lang: Optional[str] = Field(None, description="filter chunks by language: zh | en | mixed")
-    source: Optional[str] = Field(None, description="filter chunks by source file")
+    source: Optional[str] = Field(None, description="filter chunks by a single source file")
+    sources: Optional[List[str]] = Field(
+        None, description="filter chunks by several source files (multi-select); takes precedence over source"
+    )
     use_cache: bool = True
 
 
@@ -53,6 +56,7 @@ class SearchRequest(BaseModel):
     k: Optional[int] = Field(None, ge=1, le=50)
     lang: Optional[str] = None
     source: Optional[str] = None
+    sources: Optional[List[str]] = None
     expand_neighbors: bool = True
 
 
@@ -212,13 +216,24 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
     def engine_of(request: Request) -> RagEngine:
         return request.app.state.engine
 
-    def where_of(lang: Optional[str], source: Optional[str]) -> Optional[Dict[str, Any]]:
-        where: Dict[str, Any] = {}
+    def where_of(
+        lang: Optional[str],
+        source: Optional[str] = None,
+        sources: Optional[List[str]] = None,
+    ) -> Optional[Dict[str, Any]]:
+        clauses: List[Dict[str, Any]] = []
         if lang:
-            where["lang"] = lang
-        if source:
-            where["source"] = source
-        return where or None
+            clauses.append({"lang": lang})
+        selected = [item for item in (sources or []) if item]
+        if selected:
+            clauses.append({"source": {"$in": selected}})
+        elif source:
+            clauses.append({"source": source})
+        if not clauses:
+            return None
+        if len(clauses) == 1:
+            return clauses[0]
+        return {"$and": clauses}
 
     # ------------------------------------------------------------------ routes
     @app.get("/", include_in_schema=False)
@@ -253,7 +268,7 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
         hits = engine.search(
             payload.query,
             k=payload.k,
-            where=where_of(payload.lang, payload.source),
+            where=where_of(payload.lang, payload.source, payload.sources),
             expand_neighbors=payload.expand_neighbors,
         )
         return {"query": payload.query, "count": len(hits), "hits": [h.as_dict() for h in hits]}
@@ -264,7 +279,7 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
         answer = engine.ask(
             payload.question,
             k=payload.k,
-            where=where_of(payload.lang, payload.source),
+            where=where_of(payload.lang, payload.source, payload.sources),
             use_cache=payload.use_cache,
         )
         return answer.as_dict()
@@ -278,7 +293,7 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
                 for event in engine.stream_answer(
                     payload.question,
                     k=payload.k,
-                    where=where_of(payload.lang, payload.source),
+                    where=where_of(payload.lang, payload.source, payload.sources),
                 ):
                     yield f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
             except Exception as exc:  # pragma: no cover - stream errors

@@ -136,7 +136,7 @@ ocr:
   mode: auto                    # auto（仅无文本层页面）| always | off
   backend: auto                 # auto | windows（系统自带）| tesseract
   dpi: 200
-  min_chars: 20                 # 一页少于该 token 数视为无文本层
+  min_chars: 20                 # 一页可提取文本少于少于该 token 数视为无文本层
   lang: zh-Hans-CN              # Windows OCR 语言标签
   # tesseract_cmd: "C:\\Program Files\\Tesseract-OCR\\tesseract.exe"
 

@@ -68,6 +68,22 @@ class ApiTest(unittest.TestCase):
         self.assertGreaterEqual(payload["count"], 1)
         self.assertTrue(any("O型" in hit["text"] for hit in payload["hits"]))
 
+    def test_search_filters_by_multiple_sources(self):
+        payload = self.client.post("/api/search", json={
+            "query": "the model", "k": 10, "sources": ["llama2.txt"],
+        }).json()
+        self.assertGreaterEqual(payload["count"], 1)
+        self.assertTrue(all(hit["source"] == "llama2.txt" for hit in payload["hits"]))
+
+    def test_search_accepts_two_sources(self):
+        payload = self.client.post("/api/search", json={
+            "query": "血型 模型", "k": 10,
+            "sources": ["健康档案.txt", "llama2.txt"],
+        }).json()
+        sources = {hit["source"] for hit in payload["hits"]}
+        self.assertTrue(sources)
+        self.assertTrue(sources <= {"健康档案.txt", "llama2.txt"})
+
     def test_ask(self):
         payload = self.client.post("/api/ask", json={"question": "张三九的血型是什么？", "k": 2}).json()
         self.assertIn("O型", payload["answer"])

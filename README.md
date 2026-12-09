@@ -303,13 +303,29 @@ hits = engine.search("Llama 2 参数量", k=3)     # 纯检索
 | --- | --- | --- |
 | GET | `/api/health` | 健康检查、分片数、后端类型 |
 | GET | `/api/stats` | 知识库统计 |
-| POST | `/api/search` | `{query, k, lang, source}` 纯检索 |
-| POST | `/api/ask` | `{question, k, lang, source, use_cache}` 问答，返回 `answer` + `citations` + `timings_ms` |
+| POST | `/api/search` | `{query, k, lang, source}` 纯检索；`sources: [...]` 可传多个文件 |
+| POST | `/api/ask` | `{question, k, lang, source, sources, use_cache}` 问答，返回 `answer` + `citations` + `timings_ms` |
 | POST | `/api/ask/stream` | 同上，SSE 流式：`citations` → `token`* → `done` |
 | POST | `/api/index` | `{rebuild, force, prune, wait}` 增量/重建索引；默认后台执行，`wait:true` 同步返回 |
 | GET | `/api/index/status` | 索引进度：`state/current/total/current_file/chunks_added/progress/report` |
 | GET | `/api/index/plan` | 增量计划：每个文件的 `action`（new/changed/unchanged/missing_chunks） |
 | GET | `/ui` | 内置网页 UI |
+
+**网页文件筛选（v3.4）**：工具栏「文件」下拉改为**可搜索的多选面板**——
+
+- 顶部输入框按**文件名模糊匹配**（大小写不敏感，空格分隔多个关键词需全部命中），
+  例如输入 `射雕英雄` 只显示射雕英雄传（一）～（四）；
+- 过滤框下方有**「全选匹配」**复选框（或直接在输入框按 **Enter**）：一次勾选当前匹配的全部文件，
+  并显示「匹配 N 个」；已部分勾选时复选框为半选状态，取消勾选只移除匹配项；
+- 每个文件名前有**复选框**，可勾选多个文件同时检索；勾选「全部文件」清空选择；
+- 选中项显示为「已选 N 个文件」，请求体发送 `sources: ["...","..."]`，
+  后端用 Chroma/本地过滤的 `{"source": {"$in": [...]}}` 实现（`where_of()`）。
+
+```bash
+curl -X POST http://127.0.0.1:8000/api/search \
+  -H "Content-Type: application/json" \
+  -d '{"query":"郭靖 降龙十八掌","k":6,"sources":["金庸作品集三联版全36册/金庸作品集(06)：射雕英雄传(二).pdf","金庸作品集三联版全36册/金庸作品集(07)：射雕英雄传(三).pdf"]}'
+```
 
 ```bash
 curl -X POST http://127.0.0.1:8000/api/ask \
