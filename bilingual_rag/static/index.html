@@ -1664,10 +1664,7 @@
                 <span class="source-count" id="sourceMatchCount"></span>
               </div>
               <div class="source-list" id="sourceList" role="listbox" aria-multiselectable="true"></div>
-<<<<<<< HEAD
               <div class="source-empty" id="sourceHint" hidden data-i18n="sourceHint">未勾选文件时检索全部文件；点「全选匹配」只查匹配项</div>
-=======
->>>>>>> 57753b1432255218546f2d6e0d0cd9b68db4157d
             </div>
           </div>
           <label class="switch" for="retrievalToggle">
@@ -1804,7 +1801,6 @@
       sourceSelectAll: '全选匹配',
       sourceMatchCount: '匹配 {count} 个',
       sourceSelected: '已选 {count} 个文件',
-<<<<<<< HEAD
       sourceHint: '未勾选文件时检索全部文件；点「全选匹配」只查匹配项',
       tokenTitle: '访问口令',
       tokenHint: '该服务已开启口令校验，请输入管理员提供的访问口令。',
@@ -1812,8 +1808,6 @@
       tokenInvalid: '口令无效，请重试',
       tokenSave: '保存并重试',
       tokenClear: '清除口令',
-=======
->>>>>>> 57753b1432255218546f2d6e0d0cd9b68db4157d
       sourceNoMatch: '没有匹配的文件',
       retrievalToggle: '仅检索',
       rebuild: '重建索引',
@@ -1922,7 +1916,6 @@
       sourceSelectAll: 'Select all matches',
       sourceMatchCount: '{count} matches',
       sourceSelected: '{count} files selected',
-<<<<<<< HEAD
       sourceHint: 'No file ticked = all files; click "Select all matches" to search only the matches',
       tokenTitle: 'Access token',
       tokenHint: 'This service requires an access token. Ask the administrator for the token.',
@@ -1930,8 +1923,6 @@
       tokenInvalid: 'Invalid token, please try again',
       tokenSave: 'Save and retry',
       tokenClear: 'Clear token',
-=======
->>>>>>> 57753b1432255218546f2d6e0d0cd9b68db4157d
       sourceNoMatch: 'No matching files',
       retrievalToggle: 'Retrieval only',
       rebuild: 'Rebuild index',
@@ -2060,10 +2051,7 @@
     sourceSearch: document.getElementById('sourceSearch'),
     sourceSelectAll: document.getElementById('sourceSelectAll'),
     sourceMatchCount: document.getElementById('sourceMatchCount'),
-<<<<<<< HEAD
     sourceHint: document.getElementById('sourceHint'),
-=======
->>>>>>> 57753b1432255218546f2d6e0d0cd9b68db4157d
     sourceList: document.getElementById('sourceList'),
     retrievalToggle: document.getElementById('retrievalToggle'),
     rebuildBtn: document.getElementById('rebuildBtn'),
@@ -2490,12 +2478,9 @@
     if (!matched.length && names.length) {
       els.sourceList.appendChild(el('div', 'source-empty', t('sourceNoMatch')));
     }
-<<<<<<< HEAD
     if (els.sourceHint) {
       els.sourceHint.hidden = !(selected.length === 0 && query.trim());
     }
-=======
->>>>>>> 57753b1432255218546f2d6e0d0cd9b68db4157d
     updateSourceSelectAll(matched);
     updateSourceSummary();
   }

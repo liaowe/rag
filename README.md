@@ -311,12 +311,9 @@ hits = engine.search("Llama 2 参数量", k=3)     # 纯检索
 | GET | `/api/index/plan` | 增量计划：每个文件的 `action`（new/changed/unchanged/missing_chunks） |
 | GET | `/ui` | 内置网页 UI |
 
-<<<<<<< HEAD
 > 启用 `api.auth` 后，上表所有 `/api/*` 都需要 `X-API-Token: <口令>`（或 `Authorization: Bearer <口令>`）；
 > `/ui`、`/docs` 本身不需要口令。详见 [5.7 局域网访问与访问口令](#57-局域网访问手机--其他电脑--访问口令)。
 
-=======
->>>>>>> 57753b1432255218546f2d6e0d0cd9b68db4157d
 **网页文件筛选（v3.4）**：工具栏「文件」下拉改为**可搜索的多选面板**——
 
 - 顶部输入框按**文件名模糊匹配**（大小写不敏感，空格分隔多个关键词需全部命中），
