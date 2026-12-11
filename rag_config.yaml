@@ -31,8 +31,8 @@ collection:
   name: bilingual_docs          # Chroma collection 名称
   # auto   = 优先 chromadb，原生扩展不可用时自动回退本地 numpy 存储
   # chroma = 强制 chromadb
-  # local  = 强制本地 numpy 存储
-  backend: auto
+  # local  = 强制本地 numpy 存储（跳过探测、无警告；本机 chromadb 原生扩展会崩溃，故设 local）
+  backend: local
 
 # -----------------------------------------------------------------------------
 # 文档分块 / chunking（大小按“双语 token”计：1 汉字 ≈ 1 英文单词 ≈ 1 token）
@@ -136,7 +136,7 @@ ocr:
   mode: auto                    # auto（仅无文本层页面）| always | off
   backend: auto                 # auto | windows（系统自带）| tesseract
   dpi: 200
-  min_chars: 20                 # 一页少于该 token 数视为无文本层
+  min_chars: 20                 # 一页可提取文本少于少于该 token 数视为无文本层
   lang: zh-Hans-CN              # Windows OCR 语言标签
   # tesseract_cmd: "C:\\Program Files\\Tesseract-OCR\\tesseract.exe"
 
@@ -144,8 +144,13 @@ ocr:
 # Web 服务 / API server
 # -----------------------------------------------------------------------------
 api:
-  host: 127.0.0.1
+  # 0.0.0.0 = 允许局域网访问（http://<本机IP>:8000/ui）；127.0.0.1 = 仅本机
+  host: 0.0.0.0
   port: 8000
+  # 访问口令：auth=on 时所有 /api/* 必须带 X-API-Token（或 Authorization: Bearer）
+  #   auto = 有 token 就开启；on = 强制开启（token 不能为空）；off = 关闭
+  auth: "on"
+  auth_token: "rag"   # 访问口令；改这里即可更换（重启生效）
 
 # -----------------------------------------------------------------------------
 # 日志 / logging

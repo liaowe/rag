@@ -47,15 +47,21 @@ def _probe_signature() -> str:
     return f"{chromadb_version}|{sys.version_info[0]}.{sys.version_info[1]}|{sys.executable}"
 
 
-def probe_chroma(data_dir: Path, timeout: int = 120) -> Tuple[bool, str]:
-    """Return ``(usable, detail)`` for the native chromadb core, cached on disk."""
+def probe_chroma(data_dir: Path, timeout: int = 120) -> Tuple[bool, str, bool]:
+    """Return ``(usable, detail, cached)`` for the native chromadb core.
+
+    The verdict is cached on disk (keyed by chromadb version + interpreter), so a
+    crash discovered once is not re-probed on every start.  ``cached`` lets the
+    caller keep the first failure at WARNING level and downgrade later starts to
+    INFO (the user has already been told).
+    """
     cache_path = Path(data_dir) / "chroma_probe.json"
     signature = _probe_signature()
     if cache_path.exists():
         try:
             payload = json.loads(cache_path.read_text(encoding="utf-8"))
             if payload.get("signature") == signature:
-                return bool(payload.get("ok")), str(payload.get("detail", "cached"))
+                return bool(payload.get("ok")), str(payload.get("detail", "cached")), True
         except (json.JSONDecodeError, OSError):
             pass
 
@@ -98,7 +104,7 @@ def probe_chroma(data_dir: Path, timeout: int = 120) -> Tuple[bool, str]:
         )
     except OSError:  # pragma: no cover
         pass
-    return ok, detail
+    return ok, detail, False
 
 
 def open_store(settings: Any, embeddings: Any, *, allow_mismatch: bool = False):
@@ -107,14 +113,23 @@ def open_store(settings: Any, embeddings: Any, *, allow_mismatch: bool = False):
     detail = ""
 
     if backend == "auto":
-        usable, detail = probe_chroma(settings.data_dir)
+        usable, detail, cached = probe_chroma(settings.data_dir)
         backend = "chroma" if usable else "local"
         if not usable:
-            logger.warning(
-                "chromadb is not usable in this environment (%s). Falling back to the "
-                "local numpy store; set BRAG_VECTOR_BACKEND=local to silence this warning.",
-                detail,
-            )
+            if cached:
+                # already reported on a previous start: don't spam a WARNING forever
+                logger.info(
+                    "chromadb is unavailable on this machine (%s); using the local numpy "
+                    "store. Set vector.backend: local in rag_config.yaml to skip this check.",
+                    detail,
+                )
+            else:
+                logger.warning(
+                    "chromadb is not usable in this environment (%s). Falling back to the "
+                    "local numpy store; set vector.backend: local in rag_config.yaml "
+                    "(or BRAG_VECTOR_BACKEND=local) to silence this warning.",
+                    detail,
+                )
 
     common = dict(
         chunk_size=settings.chunk_size,

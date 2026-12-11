@@ -13,6 +13,25 @@ from typing import Any, Dict, Iterable, List, Sequence
 from langchain_core.documents import Document
 from langchain_core.prompts import ChatPromptTemplate
 
+ZH_RETRIEVAL_RULES = """中文检索规则（Chinese-specific）：
+1. 中文没有空格：检索式写成 2–6 字的关键词短语，用空格分隔（如「韦小宝 第一次 遇见 双儿」），不要整句照抄。
+2. 同义扩展：老婆→妻子/夫人；招式→掌法/武功/绝技；章节→回目；人名补全姓氏或门派。
+3. 别称与称谓：注意「姓+称谓」（郭姑娘、程姑娘）、化名/绰号（小郡主、洪夫人、绿衣女郎）
+   与简称（降龙掌 = 降龙十八掌）；别称与本名视为同一实体。
+4. 中文数字：十八 = 18、第一百回 = 第100回；排序按数值，不按字符。
+5. 引号专名：「」“”『』内多为招式/书名/篇名，原样保留，并作为独立关键词检索。
+6. 同名跨书：先用书名/作品限定范围，避免把别的作品里的同名人物算进来。
+"""
+
+ZH_ANSWER_RULES = """中文作答规则（Chinese-specific）：
+1. 用简体中文作答（问题为繁体时可用繁体），不要中英夹杂。
+2. 书名用《》；回目/章节写「第X回」；引用一律用 [n]，不要用〔n〕或（n）。
+3. 分点或表格作答；先给结论，再给证据；同章同页/无法细分时明确写「并列」。
+4. 人物称谓与别名要合并（如「小郡主」= 沐剑屏、「洪夫人」= 苏荃），不要把同一人算成两人。
+5. 数字与量词按中文习惯（十八掌、七位夫人），引用原文时保留原字。
+6. 资料不足时写「根据已检索到的资料无法回答」，并说明缺什么，不要编造。
+"""
+
 SYSTEM_PROMPT = """You are a meticulous bilingual (Chinese / English) research assistant.
 Your job is to answer the user's question strictly from the numbered context passages below.
 
@@ -30,6 +49,7 @@ Rules:
 6. Be concise but complete; prefer a short synthesis over a list of raw quotes.
 7. When sources disagree, mention the disagreement and cite both passages.
 
+""" + ZH_ANSWER_RULES + """
 --- CONTEXT PASSAGES ---
 {context}
 --- END OF CONTEXT ---
@@ -52,13 +72,17 @@ Rules:
    model's own knowledge.")
 3. Do not invent citations. Never write [1] or similar markers.
 4. Be concise and state uncertainty when you are not sure.
-"""
+
+""" + ZH_ANSWER_RULES
 
 KNOWLEDGE_HUMAN_PROMPT = """Question: {question}"""
 
 CONDENSE_PROMPT = """Given the conversation so far and a follow-up question, rewrite the
 follow-up as a standalone, self-contained question in its original language.
 Return only the rewritten question, nothing else.
+
+中文注意（Chinese-specific）：补全省略的主语/宾语与指代（"他/她/它/这个"指向上一轮的人或物），
+保留人物全名、书名与回目；不要改变原意，也不要回答问题。
 
 Conversation:
 {history}
@@ -89,6 +113,7 @@ Output ONLY a JSON object, no prose:
 {{"queries": ["query 1", "query 2"],
   "entities": [{{"name": "X", "aliases": ["Y"], "titles": ["Z"]}}]}}
 
+""" + ZH_RETRIEVAL_RULES + """
 Question: {question}
 JSON:"""
 
@@ -107,6 +132,9 @@ Rules:
 - Drop characters that never actually appear together with the protagonist.
 - Keep the candidate spelling exactly as given.
 
+中文辅助：注意「姓+称谓」「名/字」「绰号」可能都指同一人（如 小郡主=沐剑屏、洪夫人=苏荃），
+不要重复计数；跨作品同名人物需按书名排除。
+
 Candidates: {candidates}
 
 Output ONLY a JSON array of the names you keep, e.g. ["郭芙", "小龙女"].
@@ -121,6 +149,7 @@ Below are {count} numbered candidate passages. Select the passages that are genu
 useful for answering the question — skip passages that merely share a keyword but do not
 help. Prefer passages with concrete facts (names, dates, chapter numbers, events).
 
+""" + ZH_RETRIEVAL_RULES + """
 Reply with ONLY a JSON array of the passage numbers you keep, best first, at most {keep}
 entries, e.g. [3, 1, 7]. If none are useful, reply [].
 
@@ -155,6 +184,7 @@ Method (follow it in the answer):
 6. Do not repeat the question; start directly with the synthesised answer or a one-line
    conclusion, then the supporting details.
 
+""" + ZH_ANSWER_RULES + """
 --- EVIDENCE MAP (sub-question -> citations) ---
 {groups}
 --- DERIVED TIMELINE (corpus first-appearance order) ---
@@ -228,6 +258,10 @@ Passages:
 
 Output ONLY a JSON array of strings, e.g. ["name 1", "name 2"]. If nothing is found: []
 JSON array:"""
+ENUM_EXTRACT_PROMPT += """
+
+中文注意：引号「」“”『』内的词多为招式/篇名，原样保留；不要把四字招式拆开或改写；
+同一招的异写（如「战龙在野」与「龙战于野」）分别列出，由后续步骤合并。"""
 
 ENUM_SYSTEM_PROMPT = """You are answering an ENUMERATION question from a knowledge base.
 
@@ -248,6 +282,9 @@ Method:
 4. Never invent corpus citations for items you filled from general knowledge.
 5. Do not silently drop candidates that the extraction found.
 6. Answer in the same language as the question, directly, without repeating the question.
+
+中文注意：招式/名称按原文写法；「十八」等中文数字按数值对齐（十八=18）；
+语料确实没有的条目必须标注「（语料未收录，无引文）」，不得伪造引用。
 
 --- CONTEXT PASSAGES ---
 {context}
@@ -270,6 +307,7 @@ JSON array:"""
 ENUM_CANONICAL_PROMPT = """List the complete, canonical names of "{term}" (for example the eighteen moves of
 降龙十八掌, or the members of a group). Use the standard/well-known list. Output ONLY a
 JSON array of names, in the usual order, no explanations.
+中文：使用通行简体写法，保持传统顺序（如第一掌到第十八掌）。
 JSON array:"""
 
 

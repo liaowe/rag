@@ -205,6 +205,8 @@ _SECTION_FIELDS: Dict[str, Dict[str, str]] = {
     "api": {
         "host": "api_host",
         "port": "api_port",
+        "auth": "api_auth",
+        "auth_token": "api_auth_token",
     },
     "logging": {
         "level": "log_level",
@@ -420,6 +422,8 @@ def _env_field_values(base: Path = PROJECT_ROOT) -> Dict[str, Any]:
     # api / logging
     take("api_host", "BRAG_API_HOST")
     take("api_port", "BRAG_API_PORT")
+    take("api_auth", "BRAG_API_AUTH")
+    take("api_auth_token", "BRAG_API_TOKEN")
     take("log_level", "BRAG_LOG_LEVEL")
     take("log_colors", "BRAG_LOG_COLORS")
     return values
@@ -515,6 +519,8 @@ class Settings:
     # ------------------------------------------------------------------ api
     api_host: str = "127.0.0.1"
     api_port: int = 8000
+    api_auth: str = "auto"           # auto | on | off — token check for /api/*
+    api_auth_token: str = ""         # empty token = auth disabled
     log_level: str = "INFO"
     log_colors: bool = False         # ANSI colours; off by default (legacy consoles)
 
@@ -534,6 +540,12 @@ class Settings:
         self.vector_backend = (self.vector_backend or "auto").lower().strip()
         self.ocr_mode = (self.ocr_mode or "auto").lower().strip()
         self.ocr_backend = (self.ocr_backend or "auto").lower().strip()
+        # YAML 1.1 parses unquoted on/off as booleans; accept both spellings.
+        if isinstance(self.api_auth, bool):
+            self.api_auth = "on" if self.api_auth else "off"
+        else:
+            self.api_auth = str(self.api_auth or "auto").lower().strip()
+        self.api_auth_token = str(self.api_auth_token or "").strip()
         self._validate()
 
     def _validate(self) -> None:
@@ -580,6 +592,13 @@ class Settings:
             raise ValueError("retrieval.enum_scan_limit must be >= 10")
         if self.enum_max_batches < 1:
             raise ValueError("retrieval.enum_max_batches must be >= 1")
+        if self.api_auth not in ("auto", "on", "off"):
+            raise ValueError("api.auth must be 'auto', 'on' or 'off'")
+        if self.api_auth == "on" and not self.api_auth_token.strip():
+            raise ValueError(
+                "api.auth is 'on' but api.auth_token is empty; set a token "
+                "(api.auth_token in rag_config.yaml or BRAG_API_TOKEN)"
+            )
         if self.chunk_overlap >= self.chunk_size:
             raise ValueError("chunk_overlap must be smaller than chunk_size")
         if not 0.0 <= self.alpha <= 1.0:
@@ -590,6 +609,16 @@ class Settings:
             raise ValueError("top_k must be positive")
 
     # --------------------------------------------------------------- builders
+    @property
+    def auth_enabled(self) -> bool:
+        """Whether /api/* requires the access token."""
+        mode = (self.api_auth or "auto").lower()
+        if mode == "off":
+            return False
+        if mode == "on":
+            return True
+        return bool(self.api_auth_token.strip())
+
     @classmethod
     def from_env(
         cls,
@@ -689,6 +718,8 @@ class Settings:
             f"  embeddings     : {self.embedding_space}",
             f"  llm            : {self.llm_provider}"
             + (f" ({self.llm_model})" if self.llm_provider == "api" else " (extractive fallback)"),
+            f"  api            : http://{self.api_host}:{self.api_port} "
+            + ("auth=on" if self.auth_enabled else "auth=off"),
             f"  retrieval      : top_k={self.top_k} candidates={self.candidate_k} "
             f"fusion={self.fusion} bm25={self.use_bm25} mmr={self.use_mmr}",
             f"  quality        : expansion={self.query_expansion}({self.expansion_count}) "

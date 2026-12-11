@@ -6,7 +6,44 @@ equality, ``$eq / $ne / $in / $nin`` and ``$and / $or``.
 
 from __future__ import annotations
 
-from typing import Any, Dict
+from typing import Any, Dict, Optional, Set
+
+
+def sources_in_where(where: Dict[str, Any] | None) -> Optional[Set[str]]:
+    """Extract the set of allowed ``source`` values from a where clause.
+
+    Returns ``None`` when the clause does not constrain ``source`` at all (meaning
+    "all files").  The engine uses this to keep auxiliary scans (timeline evidence,
+    neighbour context) inside the file filter the user selected in the UI.
+    """
+    if not where:
+        return None
+    if "source" in where:
+        condition = where["source"]
+        if isinstance(condition, str):
+            return {condition}
+        if isinstance(condition, dict):
+            if "$in" in condition:
+                return {str(item) for item in condition["$in"]}
+            if "$eq" in condition:
+                return {str(condition["$eq"])}
+        return None
+    for operator in ("$and", "$or"):
+        if operator in where and isinstance(where[operator], list):
+            sets = [sources_in_where(sub) for sub in where[operator]]
+            sets = [item for item in sets if item is not None]
+            if not sets:
+                return None
+            if operator == "$and":
+                allowed = sets[0]
+                for item in sets[1:]:
+                    allowed &= item
+                return allowed
+            allowed = set()
+            for item in sets:
+                allowed |= item
+            return allowed
+    return None
 
 
 def matches_where(metadata: Dict[str, Any], where: Dict[str, Any] | None) -> bool:

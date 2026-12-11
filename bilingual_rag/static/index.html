@@ -166,6 +166,43 @@
     background: var(--panel-soft);
   }
 
+  /* ---- access-token dialog ---- */
+  .modal {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    display: grid;
+    place-items: center;
+    padding: 20px;
+    background: rgba(8, 10, 14, .55);
+    backdrop-filter: blur(2px);
+  }
+  .modal[hidden] { display: none; }
+  .modal-card {
+    width: min(420px, 100%);
+    padding: 18px 18px 16px;
+    border: 1px solid var(--border-strong);
+    border-radius: 14px;
+    background: var(--panel);
+    box-shadow: 0 18px 50px rgba(0, 0, 0, .35);
+  }
+  .modal-card h2 { margin: 0 0 6px; font-size: 16px; }
+  .modal-card p { margin: 0 0 12px; font-size: 12.5px; color: var(--muted); line-height: 1.6; }
+  .modal-card input {
+    width: 100%;
+    height: 34px;
+    padding: 0 10px;
+    border: 1px solid var(--border-strong);
+    border-radius: 9px;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 13px;
+  }
+  .modal-card input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .modal-actions { display: flex; gap: 8px; margin-top: 12px; }
+  .modal-actions .btn { flex: 1 1 0; justify-content: center; }
+  .modal-error { margin-top: 10px !important; color: #d9534f !important; }
+
   /* ====================================================================== */
   /* Shell                                                                  */
   /* ====================================================================== */
@@ -571,6 +608,104 @@
     font-variant-numeric: tabular-nums;
   }
   .field select { max-width: 190px; }
+
+  /* multi-select source picker */
+  .field-source { position: relative; }
+  .source-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    height: 32px;
+    max-width: 240px;
+    min-width: 150px;
+    padding: 0 9px;
+    border: 1px solid var(--border-strong);
+    border-radius: 9px;
+    background: var(--panel);
+    color: var(--text);
+    font-size: 12.5px;
+    font-weight: 500;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color .15s, box-shadow .15s;
+  }
+  .source-toggle:hover,
+  .source-toggle:focus-visible {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+  }
+  .source-summary {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .source-caret { flex: none; width: 14px; height: 14px; opacity: .55; transition: transform .15s; }
+  .source-toggle[aria-expanded="true"] .source-caret { transform: rotate(180deg); }
+  .source-panel {
+    position: absolute;
+    z-index: 30;
+    top: calc(100% + 4px);
+    left: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    width: min(360px, 84vw);
+    padding: 8px;
+    border: 1px solid var(--border-strong);
+    border-radius: 10px;
+    background: var(--panel);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, .18);
+  }
+  .source-panel[hidden] { display: none; }
+  .source-search {
+    height: 30px;
+    padding: 0 8px;
+    border: 1px solid var(--border-strong);
+    border-radius: 8px;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 12.5px;
+    font-weight: 500;
+  }
+  .source-search:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .source-list { display: flex; flex-direction: column; gap: 2px; max-height: 270px; overflow: auto; }
+  .source-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 6px;
+    border-radius: 7px;
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--text);
+    cursor: pointer;
+  }
+  .source-item:hover { background: var(--accent-soft); }
+  .source-item input { width: 14px; height: 14px; margin: 0; accent-color: var(--accent); }
+  .source-name { flex: 1 1 auto; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .source-count { flex: none; color: var(--muted); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+  .source-empty { padding: 8px 6px; color: var(--muted); font-size: 12px; }
+  .source-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 0 2px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .source-actions label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    color: var(--text);
+    font-weight: 500;
+  }
+  .source-actions input { width: 14px; height: 14px; margin: 0; accent-color: var(--accent); }
+  .source-actions .source-count { white-space: nowrap; }
 
   .switch {
     display: inline-flex;
@@ -1410,6 +1545,12 @@
         <button type="button" class="lang-btn active" id="langZhBtn" aria-pressed="true">中文</button>
         <button type="button" class="lang-btn" id="langEnBtn" aria-pressed="false">EN</button>
       </div>
+      <button type="button" class="icon-btn" id="tokenBtn" data-i18n-title="tokenTitle" title="访问口令" aria-label="访问口令">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="5" y="10" width="14" height="10" rx="2"></rect>
+          <path d="M8 10V7a4 4 0 0 1 8 0v3"></path>
+        </svg>
+      </button>
       <button type="button" class="icon-btn" id="themeBtn" aria-label="切换到深色模式" title="切换到深色模式">
         <svg class="icon sun" viewBox="0 0 24 24" aria-hidden="true">
           <circle cx="12" cy="12" r="4.2"></circle>
@@ -1505,12 +1646,27 @@
               <option value="mixed" data-i18n="langMixed">混合 mixed</option>
             </select>
           </label>
-          <label class="field">
+          <div class="field field-source" id="sourceField">
             <span data-i18n="sourceLabel">文件</span>
-            <select id="sourceFilter">
-              <option value="" data-i18n="sourceAll" selected>全部文件</option>
-            </select>
-          </label>
+            <button type="button" class="source-toggle" id="sourceToggle" aria-haspopup="listbox" aria-expanded="false">
+              <span class="source-summary" id="sourceSummary">全部文件</span>
+              <svg class="icon source-caret" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M6 9l6 6 6-6"></path>
+              </svg>
+            </button>
+            <div class="source-panel" id="sourcePanel" hidden>
+              <input type="search" id="sourceSearch" class="source-search" data-i18n-placeholder="sourceSearchPlaceholder" placeholder="筛选文件名…" autocomplete="off">
+              <div class="source-actions">
+                <label for="sourceSelectAll">
+                  <input type="checkbox" id="sourceSelectAll">
+                  <span data-i18n="sourceSelectAll">全选匹配</span>
+                </label>
+                <span class="source-count" id="sourceMatchCount"></span>
+              </div>
+              <div class="source-list" id="sourceList" role="listbox" aria-multiselectable="true"></div>
+              <div class="source-empty" id="sourceHint" hidden data-i18n="sourceHint">未勾选文件时检索全部文件；点「全选匹配」只查匹配项</div>
+            </div>
+          </div>
           <label class="switch" for="retrievalToggle">
             <input type="checkbox" id="retrievalToggle">
             <span class="switch-track" aria-hidden="true"></span>
@@ -1590,6 +1746,18 @@
   </footer>
 </div>
 
+<div class="modal" id="tokenModal" hidden>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="tokenTitle">
+    <h2 id="tokenTitle" data-i18n="tokenTitle">访问口令</h2>
+    <p data-i18n="tokenHint">该服务已开启口令校验，请输入管理员提供的访问口令。</p>
+    <input type="password" id="tokenInput" autocomplete="current-password" placeholder="访问口令" data-i18n-placeholder="tokenPlaceholder">
+    <p class="modal-error" id="tokenError" hidden data-i18n="tokenInvalid">口令无效，请重试</p>
+    <div class="modal-actions">
+      <button type="button" class="btn primary" id="tokenSave" data-i18n="tokenSave">保存并重试</button>
+      <button type="button" class="btn ghost" id="tokenClear" data-i18n="tokenClear">清除口令</button>
+    </div>
+  </div>
+</div>
 <script>
 (function () {
   'use strict';
@@ -1629,6 +1797,18 @@
       langMixed: '混合 mixed',
       sourceLabel: '文件',
       sourceAll: '全部文件',
+      sourceSearchPlaceholder: '筛选文件名…',
+      sourceSelectAll: '全选匹配',
+      sourceMatchCount: '匹配 {count} 个',
+      sourceSelected: '已选 {count} 个文件',
+      sourceHint: '未勾选文件时检索全部文件；点「全选匹配」只查匹配项',
+      tokenTitle: '访问口令',
+      tokenHint: '该服务已开启口令校验，请输入管理员提供的访问口令。',
+      tokenPlaceholder: '访问口令',
+      tokenInvalid: '口令无效，请重试',
+      tokenSave: '保存并重试',
+      tokenClear: '清除口令',
+      sourceNoMatch: '没有匹配的文件',
       retrievalToggle: '仅检索',
       rebuild: '重建索引',
       rebuilding: '索引中…',
@@ -1732,6 +1912,18 @@
       langMixed: 'Mixed',
       sourceLabel: 'Source',
       sourceAll: 'All files',
+      sourceSearchPlaceholder: 'Filter file names…',
+      sourceSelectAll: 'Select all matches',
+      sourceMatchCount: '{count} matches',
+      sourceSelected: '{count} files selected',
+      sourceHint: 'No file ticked = all files; click "Select all matches" to search only the matches',
+      tokenTitle: 'Access token',
+      tokenHint: 'This service requires an access token. Ask the administrator for the token.',
+      tokenPlaceholder: 'Access token',
+      tokenInvalid: 'Invalid token, please try again',
+      tokenSave: 'Save and retry',
+      tokenClear: 'Clear token',
+      sourceNoMatch: 'No matching files',
       retrievalToggle: 'Retrieval only',
       rebuild: 'Rebuild index',
       rebuilding: 'Indexing…',
@@ -1807,7 +1999,8 @@
 
   var LS_KEYS = {
     lang: 'bilingual_rag.ui.lang',
-    theme: 'bilingual_rag.ui.theme'
+    theme: 'bilingual_rag.ui.theme',
+    token: 'bilingual_rag.api.token'
   };
 
   var state = {
@@ -1818,7 +2011,8 @@
     indexing: false,
     indexMode: '',
     abort: null,
-    pinned: true
+    pinned: true,
+    sources: []
   };
 
   var els = {
@@ -1826,6 +2020,12 @@
     langZhBtn: document.getElementById('langZhBtn'),
     langEnBtn: document.getElementById('langEnBtn'),
     themeBtn: document.getElementById('themeBtn'),
+    tokenBtn: document.getElementById('tokenBtn'),
+    tokenModal: document.getElementById('tokenModal'),
+    tokenInput: document.getElementById('tokenInput'),
+    tokenSave: document.getElementById('tokenSave'),
+    tokenClear: document.getElementById('tokenClear'),
+    tokenError: document.getElementById('tokenError'),
     refreshStatsBtn: document.getElementById('refreshStatsBtn'),
     kbDetails: document.getElementById('kbDetails'),
     kbCollection: document.getElementById('kbCollection'),
@@ -1845,7 +2045,14 @@
     stopBtn: document.getElementById('stopBtn'),
     kInput: document.getElementById('kInput'),
     langFilter: document.getElementById('langFilter'),
-    sourceFilter: document.getElementById('sourceFilter'),
+    sourceToggle: document.getElementById('sourceToggle'),
+    sourceSummary: document.getElementById('sourceSummary'),
+    sourcePanel: document.getElementById('sourcePanel'),
+    sourceSearch: document.getElementById('sourceSearch'),
+    sourceSelectAll: document.getElementById('sourceSelectAll'),
+    sourceMatchCount: document.getElementById('sourceMatchCount'),
+    sourceHint: document.getElementById('sourceHint'),
+    sourceList: document.getElementById('sourceList'),
     retrievalToggle: document.getElementById('retrievalToggle'),
     rebuildBtn: document.getElementById('rebuildBtn'),
     reindexBtn: document.getElementById('reindexBtn'),
@@ -1940,6 +2147,48 @@
     try { window.localStorage.setItem(key, value); } catch (err) { /* ignore */ }
   }
 
+  /* ---- access token -------------------------------------------------- */
+  function getToken() {
+    return (safeRead(LS_KEYS.token) || '').trim();
+  }
+
+  function setToken(value) {
+    safeWrite(LS_KEYS.token, (value || '').trim());
+  }
+
+  function apiHeaders(extra) {
+    var headers = Object.assign({}, extra || {});
+    var token = getToken();
+    if (token) headers['X-API-Token'] = token;
+    return headers;
+  }
+
+  function openTokenDialog(invalid) {
+    if (!els.tokenModal) return;
+    if (els.tokenError) els.tokenError.hidden = !invalid;
+    els.tokenModal.hidden = false;
+    if (els.tokenInput) {
+      els.tokenInput.value = getToken();
+      setTimeout(function () { els.tokenInput.focus(); }, 0);
+    }
+  }
+
+  function closeTokenDialog() {
+    if (els.tokenModal) els.tokenModal.hidden = true;
+  }
+
+  function saveTokenAndReload() {
+    setToken(els.tokenInput ? els.tokenInput.value : '');
+    closeTokenDialog();
+    window.location.reload();
+  }
+
+  function clearTokenAndReload() {
+    setToken('');
+    closeTokenDialog();
+    window.location.reload();
+  }
+
   function modeLabel(mode) {
     if (mode === 'llm') return t('badgeLlm');
     if (mode === 'llm_deep') return t('badgeLlmDeep');
@@ -2026,6 +2275,7 @@
     }
 
     updateThemeButton();
+    updateSourceSummary();
     refreshModeBadges();
 
     if (state.stats) renderStats(state.stats);
@@ -2123,32 +2373,140 @@
     }
   }
 
-  function renderSourceOptions(bySource) {
-    if (!els.sourceFilter) return;
-    var previous = els.sourceFilter.value;
-    els.sourceFilter.replaceChildren();
+  function sourceMatches(name, query) {
+    if (!query) return true;
+    var haystack = String(name).toLowerCase();
+    var tokens = String(query).toLowerCase().split(/\s+/).filter(Boolean);
+    for (var i = 0; i < tokens.length; i += 1) {
+      if (haystack.indexOf(tokens[i]) === -1) return false;
+    }
+    return true;
+  }
 
-    var all = document.createElement('option');
-    all.value = '';
-    all.setAttribute('data-i18n', 'sourceAll');
-    all.textContent = t('sourceAll');
-    els.sourceFilter.appendChild(all);
+  function updateSourceSummary() {
+    if (!els.sourceSummary) return;
+    var selected = state.sources || [];
+    if (!selected.length) {
+      els.sourceSummary.textContent = t('sourceAll');
+    } else if (selected.length === 1) {
+      els.sourceSummary.textContent = selected[0];
+    } else {
+      els.sourceSummary.textContent = t('sourceSelected', { count: selected.length });
+    }
+  }
+
+  function sourceRow(value, label, count, checked) {
+    var row = document.createElement('label');
+    row.className = 'source-item';
+    var box = document.createElement('input');
+    box.type = 'checkbox';
+    box.value = value;
+    box.checked = !!checked;
+    row.appendChild(box);
+    row.appendChild(el('span', 'source-name', label));
+    if (count) row.appendChild(el('span', 'source-count', '(' + count + ')'));
+    return row;
+  }
+
+  function matchingSourceNames(query) {
+    var names = state.stats && state.stats.by_source && typeof state.stats.by_source === 'object'
+      ? Object.keys(state.stats.by_source)
+      : [];
+    var matched = [];
+    for (var i = 0; i < names.length; i += 1) {
+      if (sourceMatches(names[i], query)) matched.push(names[i]);
+    }
+    return matched;
+  }
+
+  function updateSourceSelectAll(matched) {
+    if (els.sourceMatchCount) {
+      els.sourceMatchCount.textContent = matched.length
+        ? t('sourceMatchCount', { count: matched.length })
+        : '';
+    }
+    if (!els.sourceSelectAll) return;
+    var selected = state.sources || [];
+    var selectedCount = 0;
+    for (var i = 0; i < matched.length; i += 1) {
+      if (selected.indexOf(matched[i]) !== -1) selectedCount += 1;
+    }
+    els.sourceSelectAll.disabled = matched.length === 0;
+    els.sourceSelectAll.checked = matched.length > 0 && selectedCount === matched.length;
+    els.sourceSelectAll.indeterminate = selectedCount > 0 && selectedCount < matched.length;
+  }
+
+  function selectMatchingSources(select) {
+    var matched = matchingSourceNames(els.sourceSearch ? els.sourceSearch.value : '');
+    var selected = state.sources || [];
+    if (select) {
+      for (var i = 0; i < matched.length; i += 1) {
+        if (selected.indexOf(matched[i]) === -1) selected.push(matched[i]);
+      }
+    } else {
+      var keep = [];
+      for (var j = 0; j < selected.length; j += 1) {
+        if (matched.indexOf(selected[j]) === -1) keep.push(selected[j]);
+      }
+      state.sources = keep;
+    }
+    renderSourceOptions(state.stats ? state.stats.by_source : {});
+  }
+
+  function renderSourceOptions(bySource) {
+    if (!els.sourceList) return;
+    var selected = state.sources || [];
+    var query = els.sourceSearch ? els.sourceSearch.value : '';
+    els.sourceList.replaceChildren();
+
+    els.sourceList.appendChild(sourceRow('', t('sourceAll'), '', !selected.length));
 
     var names = bySource && typeof bySource === 'object' ? Object.keys(bySource) : [];
     names.sort(function (a, b) { return String(a).localeCompare(String(b)); });
 
+    var matched = [];
     for (var i = 0; i < names.length; i += 1) {
-      var option = document.createElement('option');
-      option.value = names[i];
-      option.textContent = names[i] + ' (' + bySource[names[i]] + ')';
-      els.sourceFilter.appendChild(option);
+      if (!sourceMatches(names[i], query)) continue;
+      matched.push(names[i]);
+      els.sourceList.appendChild(sourceRow(
+        names[i],
+        names[i],
+        String(bySource[names[i]]),
+        selected.indexOf(names[i]) !== -1
+      ));
     }
+    if (!matched.length && names.length) {
+      els.sourceList.appendChild(el('div', 'source-empty', t('sourceNoMatch')));
+    }
+    if (els.sourceHint) {
+      els.sourceHint.hidden = !(selected.length === 0 && query.trim());
+    }
+    updateSourceSelectAll(matched);
+    updateSourceSummary();
+  }
 
-    var found = false;
-    for (var j = 0; j < els.sourceFilter.options.length; j += 1) {
-      if (els.sourceFilter.options[j].value === previous) { found = true; break; }
+  function toggleSourcePanel(force) {
+    if (!els.sourcePanel || !els.sourceToggle) return;
+    var open = typeof force === 'boolean' ? force : els.sourcePanel.hidden;
+    els.sourcePanel.hidden = !open;
+    els.sourceToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (open && els.sourceSearch) {
+      setTimeout(function () { els.sourceSearch.focus(); }, 0);
     }
-    els.sourceFilter.value = found ? previous : '';
+  }
+
+  function onSourceChange(event) {
+    var target = event.target;
+    if (!target || String(target.tagName).toLowerCase() !== 'input') return;
+    var value = target.value;
+    if (value === '') {
+      state.sources = [];
+    } else {
+      var index = state.sources.indexOf(value);
+      if (target.checked && index === -1) state.sources.push(value);
+      if (!target.checked && index !== -1) state.sources.splice(index, 1);
+    }
+    renderSourceOptions(state.stats ? state.stats.by_source : {});
   }
 
   async function loadStats() {
@@ -2157,7 +2515,7 @@
     try {
       var res = await fetch('/api/stats', {
         method: 'GET',
-        headers: { 'Accept': 'application/json' },
+        headers: apiHeaders({ 'Accept': 'application/json' }),
         cache: 'no-store'
       });
       if (!res.ok) throw await httpError(res);
@@ -2193,9 +2551,8 @@
     return value ? value : null;
   }
 
-  function getSourceFilter() {
-    var value = els.sourceFilter ? els.sourceFilter.value : '';
-    return value ? value : null;
+  function getSources() {
+    return state.sources && state.sources.length ? state.sources.slice() : null;
   }
 
   /* ==================================================================== */
@@ -2249,16 +2606,17 @@
     var err = new Error('HTTP ' + res.status);
     err.status = res.status;
     err.detail = detail ? shorten(detail, 240) : '';
+    if (res.status === 401) openTokenDialog(true);
     return err;
   }
 
   async function postJSON(path, payload) {
     var res = await fetch(path, {
       method: 'POST',
-      headers: {
+      headers: apiHeaders({
         'Content-Type': 'application/json',
         'Accept': 'application/json'
-      },
+      }),
       body: JSON.stringify(payload)
     });
     if (!res.ok) throw await httpError(res);
@@ -2853,7 +3211,7 @@
     return {
       k: k,
       lang: getLangFilter(),
-      source: getSourceFilter()
+      sources: getSources()
     };
   }
 
@@ -2872,15 +3230,15 @@
     try {
       var res = await fetch('/api/ask/stream', {
         method: 'POST',
-        headers: {
+        headers: apiHeaders({
           'Content-Type': 'application/json',
           'Accept': 'text/event-stream'
-        },
+        }),
         body: JSON.stringify({
           question: question,
           k: filters.k,
           lang: filters.lang,
-          source: filters.source,
+          sources: filters.sources,
           use_cache: true
         }),
         signal: controller.signal
@@ -2957,15 +3315,15 @@
     try {
       var res = await fetch('/api/search', {
         method: 'POST',
-        headers: {
+        headers: apiHeaders({
           'Content-Type': 'application/json',
           'Accept': 'application/json'
-        },
+        }),
         body: JSON.stringify({
           query: query,
           k: filters.k,
           lang: filters.lang,
-          source: filters.source
+          sources: filters.sources
         }),
         signal: controller.signal
       });
@@ -3027,7 +3385,7 @@
     // before any work starts (and "nothing to do" never triggers a job).
     var plan = null;
     try {
-      var res = await fetch('/api/index/plan', { cache: 'no-store' });
+      var res = await fetch('/api/index/plan', { cache: 'no-store', headers: apiHeaders() });
       if (!res.ok) throw new Error('HTTP ' + res.status);
       plan = await res.json();
     } catch (err) {
@@ -3110,7 +3468,7 @@
   function pollIndexJob() {
     return new Promise(function (resolve) {
       function tick() {
-        fetch('/api/index/status', { cache: 'no-store' })
+        fetch('/api/index/status', { cache: 'no-store', headers: apiHeaders() })
           .then(function (res) { return res.ok ? res.json() : null; })
           .then(function (snapshot) {
             if (!snapshot) { resolve(); return; }
@@ -3165,7 +3523,7 @@
   }
 
   function resumeIndexIfRunning() {
-    fetch('/api/index/status', { cache: 'no-store' })
+    fetch('/api/index/status', { cache: 'no-store', headers: apiHeaders() })
       .then(function (res) { return res.ok ? res.json() : null; })
       .then(function (snapshot) {
         if (!snapshot || snapshot.state !== 'running' || state.indexing) return;
@@ -3253,7 +3611,45 @@
     if (els.langZhBtn) els.langZhBtn.addEventListener('click', function () { setLang('zh', true); });
     if (els.langEnBtn) els.langEnBtn.addEventListener('click', function () { setLang('en', true); });
     if (els.themeBtn) els.themeBtn.addEventListener('click', toggleTheme);
+    if (els.tokenBtn) els.tokenBtn.addEventListener('click', function () { openTokenDialog(false); });
+    if (els.tokenSave) els.tokenSave.addEventListener('click', saveTokenAndReload);
+    if (els.tokenClear) els.tokenClear.addEventListener('click', clearTokenAndReload);
+    if (els.tokenInput) {
+      els.tokenInput.addEventListener('keydown', function (event) {
+        if (event.key === 'Enter') saveTokenAndReload();
+      });
+    }
     if (els.messages) els.messages.addEventListener('scroll', updatePinned, { passive: true });
+
+    if (els.sourceToggle) {
+      els.sourceToggle.addEventListener('click', function () { toggleSourcePanel(); });
+    }
+    if (els.sourceSearch) {
+      els.sourceSearch.addEventListener('input', function () {
+        renderSourceOptions(state.stats ? state.stats.by_source : {});
+      });
+      els.sourceSearch.addEventListener('keydown', function (event) {
+        if (event.key !== 'Enter') return;
+        event.preventDefault();
+        selectMatchingSources(true);
+      });
+    }
+    if (els.sourceSelectAll) {
+      els.sourceSelectAll.addEventListener('change', function (event) {
+        selectMatchingSources(!!event.target.checked);
+      });
+    }
+    if (els.sourceList) {
+      els.sourceList.addEventListener('change', onSourceChange);
+    }
+    document.addEventListener('click', function (event) {
+      if (!els.sourcePanel || els.sourcePanel.hidden) return;
+      var root = document.getElementById('sourceField');
+      if (root && !root.contains(event.target)) toggleSourcePanel(false);
+    });
+    document.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape') toggleSourcePanel(false);
+    });
 
     if (els.kInput) {
       var clampInput = function () { els.kInput.value = String(getK()); };

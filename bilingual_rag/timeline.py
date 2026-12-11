@@ -453,6 +453,7 @@ def discover_entities(
     subject: Optional[str],
     min_count: int = 3,
     limit: int = 40,
+    max_documents: int = 2000,
 ) -> List[str]:
     """Find person names that co-occur with the subject, using the corpus itself.
 
@@ -461,6 +462,10 @@ def discover_entities(
     combined: jieba's person-name tagging and the "名字+道：" speaker pattern, which
     catches rare surnames that the dictionary misses.  The caller can then ask the
     model to keep the ones that match the question (e.g. only women).
+
+    ``max_documents`` bounds the jieba scan: POS tagging 30k+ chunks takes minutes,
+    while the first couple of thousand chunks (reading order) already contain the
+    main cast.
     """
     import jieba.posseg as pseg
 
@@ -468,10 +473,14 @@ def discover_entities(
         return []
     counts: Dict[str, int] = {}
     surname = subject[0]
+    scanned = 0
     for doc in documents:
         text = doc.page_content
         if subject not in text:
             continue
+        scanned += 1
+        if scanned > max_documents:
+            break
         for word, flag in pseg.cut(text):
             if not flag.startswith("nr") or not 2 <= len(word) <= 4:
                 continue

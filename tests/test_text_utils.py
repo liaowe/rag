@@ -9,6 +9,7 @@ from bilingual_rag.text_utils import (
     detect_language,
     lexical_overlap,
     normalize_text,
+    normalize_query,
     strip_context_header,
     token_count,
     tokenize,
@@ -126,6 +127,20 @@ class OcrCleanupTest(unittest.TestCase):
 
     def test_clean_ocr_text_keeps_normal_lines(self):
         self.assertEqual(clean_ocr_text("山西省临汾市吉县"), "山西省临汾市吉县")
+
+
+class NormalizeQueryTest(unittest.TestCase):
+    def test_strips_trailing_punctuation_and_fullwidth_spaces(self):
+        self.assertEqual(normalize_query("　降龙十八掌有哪些招式？　"), "降龙十八掌有哪些招式")
+
+    def test_fullwidth_latin_and_digits(self):
+        self.assertEqual(normalize_query("ＡＢＣ１２３？"), "ABC123")
+
+    def test_collapses_inner_spaces(self):
+        self.assertEqual(normalize_query("韦小宝   七个老婆"), "韦小宝 七个老婆")
+
+    def test_empty(self):
+        self.assertEqual(normalize_query("   "), "")
 
 
 if __name__ == "__main__":

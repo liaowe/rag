@@ -16,9 +16,11 @@ if "%PORT%"=="" set "PORT=8000"
 title bilingual_rag 服务 - 端口 %PORT%
 echo ============================================================
 echo   bilingual_rag 中英双语 RAG 服务
-echo   地址 / URL : http://127.0.0.1:%PORT%/ui
-echo   接口文档   : http://127.0.0.1:%PORT%/docs
-echo   停止服务   : 关闭本窗口或按 Ctrl+C
+echo   本机地址 / URL : http://127.0.0.1:%PORT%/ui
+echo   局域网 / LAN   : http://^<本机IP^>:%PORT%/ui ipconfig 查看 IPv4
+echo   停止服务       : 关闭本窗口或按 Ctrl+C
+echo ------------------------------------------------------------
+echo   局域网无法访问时：以管理员身份运行「允许局域网访问.cmd」
 echo ============================================================
 echo.
 

@@ -279,13 +279,18 @@ def cmd_check(args: argparse.Namespace) -> int:
     try:
         from bilingual_rag.vectorstore import probe_chroma
 
-        usable, detail = probe_chroma(settings.data_dir)
         if settings.vector_backend == "local":
             _print("  vector backend : local (forced by config)")
-        elif usable:
-            _print("  vector backend : chromadb (native core OK)")
         else:
-            _print(f"  vector backend : local fallback — {detail}")
+            usable, detail, _cached = probe_chroma(settings.data_dir)
+            if usable:
+                _print("  vector backend : chromadb (native core OK)")
+            else:
+                _print(f"  vector backend : local fallback — {detail}")
+        _print(
+            "  api auth       : "
+            + ("on (X-API-Token required for /api/*)" if settings.auth_enabled else "off")
+        )
     except Exception as exc:  # pragma: no cover
         problems.append(f"vector backend probe failed: {exc}")
 
@@ -390,6 +395,21 @@ def cmd_eval(args: argparse.Namespace) -> int:
     return 0 if report.hit_rate > 0 else 1
 
 
+def _lan_ip() -> str:
+    """Best-effort primary LAN IPv4 address (no traffic is actually sent)."""
+    import socket
+
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+            sock.connect(("8.8.8.8", 80))
+            return sock.getsockname()[0]
+    except OSError:
+        try:
+            return socket.gethostbyname(socket.gethostname())
+        except OSError:  # pragma: no cover - offline / no DNS
+            return ""
+
+
 def cmd_serve(args: argparse.Namespace) -> int:
     settings = _settings(args)
     try:
@@ -400,12 +420,24 @@ def cmd_serve(args: argparse.Namespace) -> int:
 
     from bilingual_rag.api import create_app
 
+    host = args.host or settings.api_host
+    port = args.port or settings.api_port
+
     app = create_app(settings)
-    _print(f"bilingual_rag API on http://{args.host}:{args.port}  (UI: /ui)")
+    _print(f"bilingual_rag API on http://{host}:{port}  (UI: /ui)")
+    _print(f"  local : http://127.0.0.1:{port}/ui")
+    if host in ("0.0.0.0", "::", ""):
+        lan_ip = _lan_ip()
+        if lan_ip:
+            _print(f"  LAN   : http://{lan_ip}:{port}/ui 【局域网内其他设备访问该地址】")
+    if settings.auth_enabled:
+        _print("  auth  : ON  (UI 首次访问需输入口令；接口用 X-API-Token / Bearer)")
+    else:
+        _print("  auth  : off (api.auth_token 为空)")
     uvicorn.run(
         app,
-        host=args.host,
-        port=args.port,
+        host=host,
+        port=port,
         log_level=settings.log_level.lower(),
         use_colors=settings.log_colors,
     )

@@ -256,6 +256,34 @@ class RetrievalQualityTest(unittest.TestCase):
         self.assertEqual(answer.mode, "llm_enum")
         self.assertIn("亢龙有悔", answer.text)
 
+    def test_enumeration_respects_source_filter(self):
+        (self.settings.input_dir / "武功.txt").write_text(
+            "降龙十八掌的招式有亢龙有悔、飞龙在天、神龙摆尾。", encoding="utf-8"
+        )
+        fake = FakeChatModel(
+            expansion=["亢龙有悔", "飞龙在天"],
+            answer="招式：亢龙有悔、飞龙在天 [1]。",
+        )
+        engine = RagEngine(self.settings, llm=fake)
+        engine.index(rebuild=True)
+        # the topic exists only in 武功.txt; with a different file selected the
+        # enumeration scan must not reach outside the filter (this used to leak
+        # citations from unrelated files).
+        answer = engine.ask(
+            "降龙十八掌有哪些招式？",
+            where={"source": "健康档案.txt"},
+            use_cache=False,
+        )
+        self.assertTrue(all(item["source"] == "健康档案.txt" for item in answer.contexts))
+        self.assertTrue(all(item.source == "健康档案.txt" for item in answer.citations))
+
+    def test_clamp_chunks_drops_other_sources(self):
+        engine = RagEngine(self.settings, llm=None)
+        engine.index(rebuild=True)
+        chunks = engine._retrieve_multi(["张三九"], k=3, where=None)
+        clamped = engine._clamp_chunks(chunks, {"source": "llama2.txt"})
+        self.assertTrue(all(c.metadata.get("source") == "llama2.txt" for c in clamped))
+
     def test_citation_brackets_are_tolerated(self):
         engine = RagEngine(self.settings, llm=None)
         engine.index(rebuild=True)

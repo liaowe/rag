@@ -35,6 +35,7 @@ from bilingual_rag.enumerate import (
     question_term,
     scan_term_chunks,
 )
+from bilingual_rag.filters import sources_in_where
 from bilingual_rag.llm import build_chat_model, describe_llm
 from bilingual_rag.loaders import (
     LoadStats,
@@ -73,6 +74,7 @@ from bilingual_rag.text_utils import (
     clean_for_display,
     detect_language,
     lexical_overlap,
+    normalize_query,
     split_sentences,
     strip_context_header,
     tokenize,
@@ -684,6 +686,7 @@ class RagEngine:
         expand_neighbors: bool = True,
     ) -> List[SearchHit]:
         self.ensure_ready()
+        query = normalize_query(query)
         where = self._merge_where(where, lang)
         chunks = self.retriever.retrieve(
             query, k=k, where=where, expand_neighbors=expand_neighbors
@@ -732,12 +735,12 @@ class RagEngine:
             self._answer_cache.move_to_end(cache_key)
             return Answer(**{**cached.__dict__, "cached": True})
 
-        query = question
+        query = normalize_query(question)
         rewritten = None
         if history and self.llm is not None:
             rewritten = self._condense_question(question, history)
             if rewritten:
-                query = rewritten
+                query = normalize_query(rewritten) or query
 
         merged_where = self._merge_where(where, lang)
         deep = self._should_deep(query)
@@ -759,6 +762,7 @@ class RagEngine:
             groups = {}
             occurrences = []
         retrieval_ms = (time.perf_counter() - retrieval_started) * 1000
+        chunks = self._clamp_chunks(chunks, merged_where)
 
         top_score = max((chunk.score for chunk in chunks), default=0.0)
         if not chunks or top_score < self.settings.min_score:
@@ -862,9 +866,9 @@ class RagEngine:
         if not question:
             raise ValueError("question must not be empty")
 
-        query = question
+        query = normalize_query(question)
         if history and self.llm is not None:
-            query = self._condense_question(question, history) or question
+            query = normalize_query(self._condense_question(question, history)) or query
 
         merged_where = self._merge_where(where, lang)
         deep = self._should_deep(query)
@@ -882,6 +886,8 @@ class RagEngine:
             chunks, sub_queries, _stage = self._prepare_chunks(query, k, merged_where)
             groups = {}
             occurrences = []
+
+        chunks = self._clamp_chunks(chunks, merged_where)
 
         budget = self.settings.max_context_chars
         if enum_result is not None:
@@ -982,6 +988,22 @@ class RagEngine:
             "timings_ms": {"total": (time.perf_counter() - started) * 1000},
         }
 
+    def _clamp_chunks(self, chunks: Sequence[ScoredChunk], where: Optional[Dict[str, Any]]) -> List[ScoredChunk]:
+        """Drop anything outside the file filter, whatever path produced it.
+
+        Retrieval already passes ``where`` to both the dense and BM25 branches, but
+        auxiliary paths (timeline evidence, neighbour windows, enumeration scans) can
+        add chunks of their own.  This is the final guarantee that a UI file filter is
+        never violated in the citation list.
+        """
+        allowed = sources_in_where(where)
+        if allowed is None:
+            return list(chunks)
+        return [
+            chunk for chunk in chunks
+            if str(chunk.metadata.get("source", "")) in allowed
+        ]
+
     # ---------------------------------------------------------- narrative index
     _TIMELINE_HINTS = (
         "顺序", "先后", "时间线", "第一次", "初次", "首次", "先认识", "先遇到",
@@ -1072,7 +1094,9 @@ class RagEngine:
             return None
 
         started = time.perf_counter()
-        documents = self.store.get_all()
+        # honour the file/lang filter: scanning the whole library here was leaking
+        # citations from files the user had excluded in the UI.
+        documents = self.store.get_all(where=where)
         docs = scan_term_chunks(documents, term, limit=int(self.settings.enum_scan_limit))
         timings["scan_ms"] = (time.perf_counter() - started) * 1000
         if not docs:
@@ -1383,6 +1407,10 @@ class RagEngine:
                 # files that were retrieved would hide an early meeting that lives in a
                 # volume the retriever did not return (e.g. 郭芙 in 神雕侠侣(一)).
                 scoped = sources_for_books(retrieved, all_sources) or sorted(retrieved)
+                allowed = sources_in_where(where)
+                if allowed is not None:
+                    # never let timeline evidence escape the user's file filter
+                    scoped = [source for source in scoped if source in allowed]
                 index = self._narrative_index(scoped)
                 entities = plan.get("entities") or []
                 subject = self._question_subject(query)
@@ -1403,7 +1431,11 @@ class RagEngine:
                 # opt-in (`entity_discovery: on`), not the default.
                 should_discover = (
                     discovery == "on"
-                    or (discovery == "auto" and len(entities) < 3)
+                    or (
+                        discovery == "auto"
+                        and len(entities) < 3
+                        and len(index.documents) <= 8000
+                    )
                 )
                 if list_like and should_discover:
                     # complete the list from the corpus, not from the model's memory

@@ -68,6 +68,22 @@ class ApiTest(unittest.TestCase):
         self.assertGreaterEqual(payload["count"], 1)
         self.assertTrue(any("O型" in hit["text"] for hit in payload["hits"]))
 
+    def test_search_filters_by_multiple_sources(self):
+        payload = self.client.post("/api/search", json={
+            "query": "the model", "k": 10, "sources": ["llama2.txt"],
+        }).json()
+        self.assertGreaterEqual(payload["count"], 1)
+        self.assertTrue(all(hit["source"] == "llama2.txt" for hit in payload["hits"]))
+
+    def test_search_accepts_two_sources(self):
+        payload = self.client.post("/api/search", json={
+            "query": "血型 模型", "k": 10,
+            "sources": ["健康档案.txt", "llama2.txt"],
+        }).json()
+        sources = {hit["source"] for hit in payload["hits"]}
+        self.assertTrue(sources)
+        self.assertTrue(sources <= {"健康档案.txt", "llama2.txt"})
+
     def test_ask(self):
         payload = self.client.post("/api/ask", json={"question": "张三九的血型是什么？", "k": 2}).json()
         self.assertIn("O型", payload["answer"])
@@ -136,6 +152,74 @@ class ApiTest(unittest.TestCase):
             if self.client.get("/api/index/status").json()["state"] != "running":
                 break
             time.sleep(0.2)
+
+
+class AuthTest(unittest.TestCase):
+    TOKEN = "s3cret-token"
+    HEADERS = {"X-API-Token": "s3cret-token"}
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        root = Path(cls.tmp.name)
+        (root / "input").mkdir()
+        (root / "input" / "健康档案.txt").write_text(ZH, encoding="utf-8")
+        settings = Settings(
+            input_dir=root / "input",
+            data_dir=root / "data",
+            chroma_dir=root / "data" / "chroma",
+            vector_backend="local",
+            embed_provider="hash",
+            embed_dim=128,
+            collection="api_auth_test",
+            chunk_size=100,
+            chunk_overlap=10,
+            llm_provider="none",
+            api_auth="on",
+            api_auth_token=cls.TOKEN,
+        )
+        settings.ensure_dirs()
+        cls.client = TestClient(create_app(settings))
+        cls.client.__enter__()
+        response = cls.client.post(
+            "/api/index", json={"rebuild": True, "wait": True}, headers=cls.HEADERS
+        )
+        assert response.status_code == 200, response.text
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.client.__exit__(None, None, None)
+        cls.tmp.cleanup()
+
+    def test_api_requires_token(self):
+        self.assertEqual(self.client.get("/api/health").status_code, 401)
+        self.assertEqual(self.client.post("/api/search", json={"query": "血型"}).status_code, 401)
+
+    def test_wrong_token_is_rejected(self):
+        response = self.client.get("/api/health", headers={"X-API-Token": "nope"})
+        self.assertEqual(response.status_code, 401)
+        self.assertIn("token", response.json()["detail"])
+
+    def test_token_header_is_accepted(self):
+        response = self.client.get("/api/health", headers=self.HEADERS)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["status"], "ok")
+
+    def test_bearer_token_is_accepted(self):
+        response = self.client.get(
+            "/api/health", headers={"Authorization": f"Bearer {self.TOKEN}"}
+        )
+        self.assertEqual(response.status_code, 200)
+
+    def test_ui_stays_public(self):
+        response = self.client.get("/ui")
+        self.assertNotEqual(response.status_code, 401)
+
+    def test_config_validation(self):
+        with self.assertRaises(ValueError):
+            Settings(api_auth="on", api_auth_token="")
+        self.assertTrue(Settings(api_auth="auto", api_auth_token="x").auth_enabled)
+        self.assertFalse(Settings(api_auth="off", api_auth_token="x").auth_enabled)
 
 
 if __name__ == "__main__":

@@ -20,6 +20,11 @@ LIST_HINTS = (
     "有哪些", "哪些", "名单", "列出", "列举", "都有什么", "都有哪些", "全部",
     "招式", "名称", "成员", "清单", "一览",
 )
+# Only these questions need a corpus-wide enumeration scan.  Generic "有哪些/哪些"
+# questions ("阿飞的朋友有哪些") are relational and should go through normal retrieval —
+# treating them as enumeration would scan the whole library and ignore file filters.
+ENUM_CUES = ("列出", "列举", "名单", "清单", "一览", "列表", "统计", "一共", "总共")
+ENUM_TOPICS = ("招式", "名称", "成员", "曲目", "条目", "角色表", "目录")
 TERM_PATTERN = re.compile(
     r"([\u4e00-\u9fffA-Za-z0-9]{2,16}?)(?:都|一共|总共)?"
     r"(?:有哪些|包括哪些|都有哪些|有哪几|有几种|的?(?:招式|名称|成员|名单|清单))"
@@ -32,9 +37,11 @@ CUE_AFTER = ("掌", "招", "拳", "腿", "指", "爪", "剑", "刀")
 
 def is_enumeration_question(question: str) -> bool:
     lowered = (question or "").lower()
-    if not any(hint in lowered for hint in LIST_HINTS):
+    if any(cue in lowered for cue in ENUM_CUES):
+        return True
+    if not any(topic in lowered for topic in ENUM_TOPICS):
         return False
-    return bool(TERM_PATTERN.search(question)) or "招式" in question or "名单" in question
+    return any(hint in lowered for hint in ("哪些", "哪几", "几种", "多少个", "全"))
 
 
 def question_term(question: str) -> str:
