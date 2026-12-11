@@ -18,6 +18,8 @@ Usage::
 
     python -m bilingual_rag.cli eval
     python -m bilingual_rag.cli eval --questions eval/questions.jsonl --json data/eval.json
+    
+8、服务与运维：`brag eval` 检索质量评测（命中率/引用覆盖等）
 """
 
 from __future__ import annotations

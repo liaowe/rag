@@ -13,6 +13,9 @@ Three back ends are available, selected with ``BRAG_EMBED_PROVIDER``:
     ``sentence-transformers`` (e.g. ``BAAI/bge-small-zh-v1.5`` or
     ``BAAI/bge-m3``) running on your own machine; requires
     ``pip install -r requirements-local.txt``.
+    
+    
+    向量模型：`hash`（离线）/ OpenAI 兼容 API / 本地模型local
 """
 
 from __future__ import annotations

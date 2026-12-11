@@ -12,6 +12,8 @@ POST /api/ask           retrieve + generate           {question, k, lang, source
 POST /api/ask/stream    same, streamed as SSE
 POST /api/index         (re)index the input directory {rebuild, force}
 GET  /ui                single-page chat UI
+
+8、服务与运维：FastAPI：`/api/health|stats|search|ask|ask/stream|index|index/status|index/plan`；后台索引任务；访问口令校验
 """
 
 from __future__ import annotations

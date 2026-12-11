@@ -16,6 +16,8 @@ from the environment, which keeps API keys in ``.env`` instead of the YAML::
 
     llm:
       api_key: ${BRAG_LLM_API_KEY}
+      
+`Settings`：默认值、YAML/环境变量合并、校验；`describe()` 输出最终配置
 """
 
 from __future__ import annotations

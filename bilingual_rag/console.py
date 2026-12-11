@@ -10,6 +10,8 @@ Windows consoles are the usual source of "乱码" (mojibake):
 
 Therefore colours are **off by default** (``BRAG_LOG_COLORS=1`` enables them) and
 stdout is only switched to UTF-8 when it is redirected to a pipe or a file.
+
+日志格式、UTF-8 输出、ANSI 颜色开关
 """
 
 from __future__ import annotations

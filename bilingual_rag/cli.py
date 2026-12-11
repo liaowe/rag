@@ -9,6 +9,8 @@
     python -m bilingual_rag.cli eval
     python -m bilingual_rag.cli serve --port 8000
     python -m bilingual_rag.cli reset --yes
+    
+8、服务与运维：子命令入口：`index/search/ask/chat/stats/check/config/eval/serve/reset`
 """
 
 from __future__ import annotations

@@ -6,6 +6,10 @@ jieba (search mode), English from a simple word regex.
 
 The index is built from the chunks already stored in Chroma and cached on disk,
 so restarting the process does not re-tokenise the whole corpus.
+
+BM25 索引与搜索（jieba `cut_for_search` 分词），gzip 缓存
+
+5、检索编排：BM25
 """
 
 from __future__ import annotations

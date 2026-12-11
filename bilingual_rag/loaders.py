@@ -7,6 +7,10 @@ Supported formats (all local, no network):
 
 Each produced ``Document`` carries the metadata the rest of the pipeline relies
 on: ``source``, ``filename``, ``page``, ``lang``, ``section`` and ``doc_id``.
+
+3、文档入库
+扫描 `input/`，解析 PDF/TXT/MD/DOCX(logging_utils:文本清洗、语言识别（zh/en/mixed）、jieba 分词、token 计数)；生成 `manifest.json` 文件指纹；
+    无文本层时调用 OCR
 """
 
 from __future__ import annotations

@@ -4,6 +4,11 @@ The answer prompt pins down four things: answer in the language of the question,
 cite passages as ``[1] [2]``, assemble evidence that is scattered across many
 passages (aggregation questions), and refuse instead of hallucinating when the
 context does not contain the answer.
+
+查询扩展、LLM 重排、多跳汇总、枚举、中文规则等提示词
+
+6、检索增强 扩展/重排
+7、生成回答：SYSTEM — 中文作答规范
 """
 
 from __future__ import annotations

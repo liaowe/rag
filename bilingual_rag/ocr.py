@@ -14,6 +14,8 @@ Two back ends are supported:
 Pages are rendered with ``pypdfium2`` at ``BRAG_OCR_DPI`` (default 200) and the
 recognised text is cached per document hash in ``data/ocr_cache/`` so that
 re-indexing does not OCR the same page twice.
+
+3、文档入库：扫描版 PDF 的 Windows OCR（`winsdk`）或 Tesseract，结果缓存 `data/ocr_cache`
 """
 
 from __future__ import annotations

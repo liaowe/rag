@@ -9,6 +9,10 @@ subprocess and cache the verdict.  If the probe crashes, the engine switches to
 
 Set ``BRAG_VECTOR_BACKEND=chroma`` to force Chroma or ``=local`` to skip the
 probe entirely.
+
+向量库工厂：探测 chromadb，不可用时回退本地 numpy 存储
+
+4、向量与存储：后端选择
 """
 
 from __future__ import annotations

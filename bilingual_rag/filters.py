@@ -2,6 +2,11 @@
 
 Implements the subset of Chroma's ``where`` syntax the project uses:
 equality, ``$eq / $ne / $in / $nin`` and ``$and / $or``.
+
+`where` 过滤（`source`/`lang`/`$in`/`$and`/`$or`），含 `sources_in_where` 兜底
+
+5、检索编排：where 过滤
+6、检索增强：文件筛选兜底
 """
 
 from __future__ import annotations

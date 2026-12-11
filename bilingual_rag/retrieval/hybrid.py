@@ -12,6 +12,10 @@ Extras on top of the fused ranking:
 * MMR – keeps the retrieved context diverse instead of five near-duplicate chunks
 * neighbour expansion – pulls in the chunks around each hit so answers do not
   start mid-sentence
+  
+混合检索：稠密向量 + BM25，RRF 融合、语种加权、MMR、邻居扩展
+
+5、检索编排：融合/MMR
 """
 
 from __future__ import annotations

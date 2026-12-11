@@ -7,6 +7,8 @@ Responsibilities
   recall) and fail with an actionable message
 * add / delete chunks, query by vector or metadata
 * maintain ``data/manifest.json`` so re-indexing only touches changed files
+
+4、向量与存储：Chroma 封装：集合创建、维度/模型校验、增删查
 """
 
 from __future__ import annotations

@@ -3,6 +3,9 @@
 > 基于 **LangChain 1.2** + **ChromaDB** 的中英文混合检索增强生成（RAG）项目。
 > 开箱即用：无需任何 API Key 即可完成「分片 → 向量化 → 混合检索 → 引用式回答」全流程；
 > 配置 Key 后可切换到语义向量模型与大语言模型。
+>
+> 🗺️ **流程脑图**：[docs/rag_flow_mindmap.png](docs/rag_flow_mindmap.png)（各 Python 模块/配置在链路中的位置）
+> · 可编辑版：[docs/rag_flow_mindmap.md](docs/rag_flow_mindmap.md)（含配置优先级说明）
 
 ---
 

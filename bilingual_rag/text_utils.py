@@ -2,6 +2,8 @@
 
 The same helpers are shared by the chunker, the BM25 index and the rerankers so
 that Chinese and English are treated consistently across the whole pipeline.
+
+3、文档入库：文本清洗、语言识别（zh/en/mixed）、jieba 分词、token 计数
 """
 
 from __future__ import annotations

@@ -6,6 +6,8 @@ breaks on ``. ``, ``! ``, ``? ``.  ``BilingualSplitter`` picks the right separat
 set per document, sizes chunks in "bilingual tokens" (1 CJK char ≈ 1 English
 word ≈ 1 token), merges tiny fragments, deduplicates and attaches a breadcrumb
 header used as citation context.
+
+3、文档入库：中英双语分片：按语种选分隔符，过短合并、重复丢弃、超长截断
 """
 
 from __future__ import annotations

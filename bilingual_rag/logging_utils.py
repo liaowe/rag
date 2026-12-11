@@ -1,4 +1,8 @@
-"""Logging setup shared by the CLI and the API server."""
+"""
+Logging setup shared by the CLI and the API server.
+
+8、服务与运维：日志格式、UTF-8 输出、ANSI 颜色开关
+"""
 
 from __future__ import annotations
 

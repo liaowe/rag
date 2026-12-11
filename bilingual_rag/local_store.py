@@ -15,6 +15,8 @@ Data lives in ``<chroma_dir>/<collection>.local.jsonl`` (one record per chunk),
 so it stays inspectable and portable.  Chroma remains the default backend; this
 one is selected only when ``BRAG_VECTOR_BACKEND=local`` or when the startup probe
 detects that the native chromadb core is unusable.
+
+4、向量与存储：本地numpy回退实现：JSONL + `.npy` 向量矩阵缓存，支持 `where` 过滤
 """
 
 from __future__ import annotations

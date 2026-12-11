@@ -4,6 +4,8 @@ The local vector store rewrites a single JSONL file, and the API server plus a
 CLI command can run at the same time.  Without a lock, two processes would each
 write their own in-memory snapshot and silently drop the other's chunks — which
 is exactly what "rebuild from the web UI while indexing in a terminal" causes.
+
+3、文档入库：跨进程文件锁，避免并发重建索引丢数据
 """
 
 from __future__ import annotations

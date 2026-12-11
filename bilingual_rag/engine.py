@@ -13,6 +13,13 @@ Typical use::
 
 Without an LLM configured the engine still answers, extractively, from the best
 matching passages; that keeps the project usable with zero API keys.
+
+编排：解析 → 分片 → 向量化 → 写库 → 重建 BM25 → 更新 manifest
+
+5、检索编排：`RagEngine`：`search/ask/stream_answer`；决定走普通 / 多跳汇总 / 全量枚举；上下文预算、引用、拒答
+
+7、生成回答：_generate开头的：组装提示词 → 调模型 → 解析引用 → 无证据时拒答或模型知识兜底；拒答/兜底
+           ask/stream — 预算/引用
 """
 
 from __future__ import annotations

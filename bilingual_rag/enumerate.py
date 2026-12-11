@@ -4,6 +4,10 @@ A single top-k retrieval returns only the two or three passages that happen to m
 question embedding; the full list lives scattered across many chapters.  This module
 scans the whole (scoped) corpus for the topic term, then asks the model to extract the
 item names from batches of those passages, merging the results in reading order.
+
+列举类问题：全量扫描 + 引号挖掘 + 标准名单对齐
+
+6、检索增强：枚举题
 """
 
 from __future__ import annotations

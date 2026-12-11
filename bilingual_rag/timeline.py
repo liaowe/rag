@@ -14,6 +14,10 @@ module derives two cheap, corpus-grounded signals from the indexed chunks:
 
 Nothing is persisted: building the index scans the chunks once (~1-3 s for 18k
 chunks) and is cached in memory for the process lifetime.
+
+顺序/首次类问题：回目传播、首次同场、别名冲突归属
+
+6、检索增强：顺序题
 """
 
 from __future__ import annotations

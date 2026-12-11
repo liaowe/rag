@@ -4,6 +4,8 @@
             retrieved passages (still fully functional, zero cost, zero setup).
 ``api``   – any OpenAI-compatible ``/v1/chat/completions`` endpoint, e.g.
             DeepSeek, DashScope (qwen-*), Moonshot, OpenAI, vLLM, Ollama.
+            
+7、生成回答：构建 `ChatOpenAI`、思考模式开关、模型探测
 """
 
 from __future__ import annotations
